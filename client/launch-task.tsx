@@ -17,7 +17,8 @@ import {draftId,readDraft,saveDraft,sentDraft} from "./drafts";
 import { palette } from "./visual";
 import {addLocal,localFiles,remember,uploadLocal,type LocalFile} from "./local-files";
 import {uploadRpc} from "../shared/upload";
-import {DraftPanel} from "./command-panel";
+import type {Entry} from "./commands";
+import {DraftPanel,entryLabel} from "./command-panel";
 import {shortcuts} from "./attachment-menu";
 import {ModelPicker} from "./model-picker";
 import { Icon,ProviderIcon,Modal,TextInput,ScrollView } from "@getpaseo/plugin/client/ui";
@@ -154,7 +155,7 @@ export function LaunchTask({
   const [uploading,progress]=useState(0);
   const [local,update]=useState(()=>({key:localKey,items:localFiles(localKey)}));
   const uploads=localKey?(local.key===localKey?local.items:localFiles(localKey)):[];
-  const [chosen,choose]=useState<{scope:string;command:string}>();
+  const [chosen,choose]=useState<{scope:string;command:string;entry:Entry;arg:string}>();
   const scope=JSON.stringify([localKey,provider,model]);
   const command=chosen?.scope===scope?chosen.command:"";
   useEffect(()=>{choose(undefined)},[scope]);
@@ -428,19 +429,19 @@ export function LaunchTask({
       <Icon name="ChevronRight" size={ui} color={v.muted}/>
     </Pressable>
   }
-  function card(key:string,path:string,detail:string,remove:()=>void,ref?:Hit,index?:number){
+  function card(key:string,path:string,detail:string,remove:()=>void,ref?:Hit,index?:number,action?:()=>void){
     const local=index!==undefined?uploads[index].file:undefined;
     const body=<View style={{paddingVertical:6,minHeight:50,flexDirection:"row",gap:8,alignItems:"center",paddingLeft:10,flexShrink:1}}>
-      {local&&local.size<=8*1024*1024&&/^image\/(png|jpeg|gif|bmp|webp)$/.test(local.type)?<Thumbnail file={local}/>:<Icon name={ref?"Quote":"FileText"} size={ui+2} color={v.muted}/>}
+      {local&&local.size<=8*1024*1024&&/^image\/(png|jpeg|gif|bmp|webp)$/.test(local.type)?<Thumbnail file={local}/>:<Icon name={action?chosen?.entry.kind==="command"?"Terminal":"Sparkles":ref?"Quote":"FileText"} size={ui+2} color={v.muted}/>}
       <View style={{flexShrink:1}}>
-        <Text numberOfLines={1} ellipsizeMode="middle" style={{color:v.ink,fontSize:ui,lineHeight:Math.ceil(ui*1.35)}}>{path.split("/").pop()}</Text>
+        <Text numberOfLines={1} ellipsizeMode="middle" style={{color:v.ink,fontSize:ui,lineHeight:Math.ceil(ui*1.35)}}>{action?path:path.split("/").pop()}</Text>
         <Text numberOfLines={1} ellipsizeMode="middle" style={muted}>{detail}</Text>
         {!!ref?.excerpt&&ref.location!=="文件名"&&<Text numberOfLines={2} style={muted}>{ref.excerpt}</Text>}
       </View>
     </View>;
     return <View key={key} style={{maxWidth:"100%",width:compact?"100%":cardWidth(ui),flexDirection:"row",alignItems:"center",backgroundColor:v.soft,borderRadius:9,borderWidth:1,borderColor:v.line,borderLeftWidth:3,borderLeftColor:v.muted}}>
-      <Pressable accessibilityRole="button" accessibilityLabel={tr("预览 ","Preview ")+path} style={{flex:1}} onPress={()=>ref?preview(ref):inspect(index)}>{body}</Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={tr("移除 ","Remove ")+path} disabled={busy||!!created}
+      <Pressable accessibilityRole="button" accessibilityLabel={(action?tr("编辑 ","Edit "):tr("预览 ","Preview "))+path} disabled={!!action&&(busy||!!created)} style={{flex:1}} onPress={action??(()=>ref?preview(ref):inspect(index))}>{body}</Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={action?(command?tr("移除命令","Remove command"):tr("移除技能","Remove skill")):tr("移除 ","Remove ")+path} disabled={busy||!!created}
         style={{minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center"}} onPress={remove}>
         <Icon name="X" size={16} color={v.muted}/>
       </Pressable>
@@ -467,13 +468,11 @@ export function LaunchTask({
           <Text style={{fontSize:ui,color:v.ink}}>{count+tr(" 个附件"," attachments")}</Text>
           <Icon name={expanded?"ChevronUp":"ChevronDown"} size={ui} color={v.muted}/>
         </Pressable>}
-        {!!(command||(showCards&&count)) && (
+        {!!(command||skill||(showCards&&count)) && (
           <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{maxHeight:2*Math.max(52,14+Math.ceil(ui*1.35)+leading(theme,19))+8}} contentContainerStyle={{flexDirection:"row",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-            {!!command&&<View style={{maxWidth:"100%",flexDirection:"row",alignItems:"center",backgroundColor:v.soft,borderRadius:9,paddingLeft:10,gap:8}}>
-              <Icon name="Sparkles" size={ui+2} color={v.emphasis}/>
-              <Text numberOfLines={2} style={{flexShrink:1,fontSize:ui,color:v.ink}}>{command}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={tr("移除命令","Remove command")} disabled={busy} onPress={()=>choose(undefined)} style={{minHeight:44,minWidth:44,alignItems:"center",justifyContent:"center"}}><Icon name="X" size={16} color={v.muted}/></Pressable>
-            </View>}
+            {!!command&&chosen&&card("selected-command",chosen.entry.name.replace(/^skill:/,""),
+              entryLabel(chosen.entry)+" · "+(chosen.arg||provider),()=>choose(undefined),undefined,undefined,()=>show("skill"))}
+            {!!skill&&card("manual-skill",skill,tr("技能","Skill")+" · "+provider,()=>setSkill(""),undefined,undefined,()=>show("manual"))}
             {showCards&&uploads.map(({id,file},i)=>card(id,file.name,(fileKind(file.name)??tr("文件","File"))+" · "+formatSize(file.size),()=>keep(uploads.filter(u=>u.id!==id)),undefined,i))}
             {showCards&&selected.map(r=>card(r.path,r.path,workspaceLabel(snapshot)+"/"+r.path.slice(0,r.path.lastIndexOf("/")+1),()=>pick(list=>list.filter(x=>x.path!==r.path)),r))}
           </ScrollView>
@@ -558,7 +557,6 @@ export function LaunchTask({
             <Text style={muted}>{route==="external"?tr("第三方工具优先，内置工具后备。","Use plugins first, then built-in tools."):tr("内置检索、读取与 Office 生成优先。","Prefer built-in search, reading and Office tools.")} {tr("仅按已授予的权限访问当前文件夹。","Use only granted permissions in this folder.")}</Text></>}
           </View>
         )}
-        {!!skill&&btn(tr("技能 · ","Skill · ")+skill,()=>show("manual"),busy||!!created)}
         {!!menu&&<Modal title={title} open onOpenChange={opened=>{if(!opened)show("")}}>
           <Modal.Content>
           {menu==="plus"&&<View style={{gap:3}}>
@@ -605,12 +603,12 @@ export function LaunchTask({
         </>}
         {menu === "skill" && (
           <View style={{ gap: 5 }}>
-            {home&&configured&&<DraftPanel key={scope} theme={theme} skills cwd={directory} model={model} provider={provider} draft={text} back={()=>show("plus")} insert={(_,original,value)=>{
-              if(!value||original!==text)return false;
-              choose({scope,command:value});setSkill("");show("");requestAnimationFrame(()=>input.current?.focus());return true;
+            {home&&configured&&<DraftPanel key={scope} theme={theme} skills initial={command?chosen:undefined} manual={()=>show("manual")} cwd={directory} model={model} provider={provider} draft={text} back={()=>show("plus")} insert={(_,original,value,entry)=>{
+              if(!value||!entry||original!==text)return false;
+              choose({scope,command:value,entry,arg:value.slice(entry.name.length+1).trim()});setSkill("");show("");requestAnimationFrame(()=>input.current?.focus());return true;
             }}/>}
             {home&&!configured&&btn(w?tr("选择模型","Choose model"):tr("选择工作区","Choose workspace"),()=>show(w?"model":"workspace"))}
-            {btn(tr("手动指定技能","Enter skill name"),()=>show("manual"))}
+            {!configured&&btn(tr("手动指定技能","Enter skill name"),()=>show("manual"))}
           </View>
         )}
         {menu==="manual"&&<View style={{gap:10}}>
