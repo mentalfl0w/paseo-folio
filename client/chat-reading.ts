@@ -19,7 +19,7 @@ export function reading(anchor:HTMLElement|null,colors:PluginHostProps["theme"][
   pane.setAttribute("data-folio-chat","");
   const strip=anchor.closest<HTMLElement>('[data-testid="composer-track-scroll"]');
   const resize=strip&&typeof ResizeObserver!=="undefined"?new ResizeObserver(()=>{
-    if(strip.offsetHeight)pane.style.setProperty("--folio-strip",strip.offsetHeight+10+"px");
+    pane.style.setProperty("--folio-strip",strip.offsetHeight?strip.offsetHeight+10+"px":"0px");
   }):undefined;
   if(strip)resize?.observe(strip);
   const v=palette(colors);

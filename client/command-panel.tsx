@@ -1,11 +1,12 @@
 import {english,tr} from "./lang";
 import React,{useEffect,useState} from "react";
-import {Text,View,Pressable,ScrollView,TextInput} from "react-native";
+import {Text,View,Pressable} from "react-native";
+import {ScrollView,TextInput} from "@getpaseo/plugin/client/ui";
 import {usePaseo,useAgent,useComposers,type PluginComposerPillPopoverProps} from "@getpaseo/plugin/client";
 import {appendDraft,choices,commandDraft,localizedTemplates,templateText,type Entry} from "./commands";
 import {palette} from "./visual";
 
-export function CommandPanel({pop,skills,back}:{pop:PluginComposerPillPopoverProps;skills:boolean;back:()=>void}){
+export function CommandPanel({pop,skills,back,dialog}:{dialog?:boolean;pop:PluginComposerPillPopoverProps;skills:boolean;back:()=>void}){
  const api=usePaseo(),a=useAgent(pop.agentId),cs=useComposers({agentId:pop.agentId});
  const [query,search]=useState(""),[arg,edit]=useState(""),[items,set]=useState<Entry[]>([]);
  const [chosen,select]=useState<Entry>(),[state,status]=useState(""),[rev,reload]=useState(0);
@@ -52,16 +53,19 @@ export function CommandPanel({pop,skills,back}:{pop:PluginComposerPillPopoverPro
    if(draft.trimStart().startsWith("/"))return warn(tr("草稿里已有命令，请先处理原命令。","Finish the existing command first."));
    try{composer.setPrompt(preview);pop.close();void composer.focus().catch(()=>{})}catch{warn(tr("未能写入草稿，请重新打开工具。","Could not insert text. Reopen tools."))}
  };
- return <View style={{width:326,maxWidth:"100%",padding:10,gap:5}}>
-   {button(chosen?tr("返回列表","Back to list"):tr("返回工具","Back to tools"),()=>{if(!chosen)return back();select(undefined);edit("");warn("")})}
-   <Text style={{fontWeight:"600",fontSize:ui+1,color:v.ink}}>{chosen?(skills?"/"+chosen.name:built?.title):skills?tr("技能与命令 · ","Skills and commands · ")+(provider??tr("当前助手","Current agent")):tr("办公模板","Templates")}</Text>
+ return <View style={{width:dialog?"100%":326,maxWidth:"100%",padding:dialog?0:10,gap:dialog?12:5}}>
+   {(!dialog||chosen)&&button(chosen?tr("返回列表","Back to list"):tr("返回工具","Back to tools"),()=>{if(!chosen)return back();select(undefined);edit("");warn("")})}
+   {(!dialog||chosen)&&<Text style={{fontWeight:"600",fontSize:ui+1,color:v.ink}}>{chosen?(skills?"/"+chosen.name:built?.title):skills?tr("技能与命令 · ","Skills and commands · ")+(provider??tr("当前助手","Current agent")):tr("办公模板","Templates")}</Text>}
    {!chosen&&skills&&<TextInput accessibilityLabel={tr("搜索技能与命令","Search skills and commands")} placeholder={tr("输入名称或关键词","Name or keyword")} placeholderTextColor={c.foregroundMuted} style={field} value={query} onChangeText={search}/>}
-   <ScrollView keyboardShouldPersistTaps="handled" style={{maxHeight:chosen?232:265}} contentContainerStyle={{gap:4}}>
-    {chosen?<View style={{gap:8}}>
+   <ScrollView keyboardShouldPersistTaps="handled" key={chosen?.name??"list"} style={{maxHeight:dialog?350:chosen?232:265}} contentContainerStyle={{gap:4,padding:3}}>
+    {chosen?<View style={{gap:12}}>
      {!!chosen.description&&<Text style={{fontSize:ui,color:v.ink}}>{chosen.description}</Text>}
      <TextInput accessibilityLabel={tr("填写要求","Instructions")} value={arg} onChangeText={edit} multiline maxLength={4000} style={{...field,maxHeight:95}} placeholderTextColor={c.foregroundMuted}
        placeholder={chosen.argumentHint||(chosen.name==="folio-compare"?tr("两个标题用空格隔开，含空格时加英文引号","Separate titles with a space. Quote multi-word titles."):tr("补充要求（可选）","Extra instructions (optional)"))}/>
-     <Text selectable style={{fontSize:ui,color:v.ink,lineHeight:ui*1.55}}>{error||preview}</Text>
+     <View style={{gap:6,backgroundColor:c.surface2,padding:12,borderRadius:10}}>
+       <Text style={{fontSize:ui,color:v.muted}}>{tr("草稿预览","Draft preview")}</Text>
+       <Text selectable style={{fontSize:ui,color:v.ink,lineHeight:ui*1.55}}>{error||preview}</Text>
+     </View>
     </View>:skills?<>
      {!!state&&<Text accessibilityLiveRegion="polite" style={{fontSize:ui,color:c.foregroundMuted}}>{state}</Text>}
      {!state&&!filtered.length&&<Text style={{fontSize:ui,color:v.ink}}>{tr("没有匹配项","No matches")}</Text>}
@@ -69,7 +73,7 @@ export function CommandPanel({pop,skills,back}:{pop:PluginComposerPillPopoverPro
      {button(tr("刷新列表","Refresh"),()=>reload(r=>r+1))}
     </>:templates.map(t=>button(t.title,()=>select({name:t.name}),"/"+t.name))}
    </ScrollView>
-   <Text accessibilityLiveRegion="polite" style={{fontSize:ui-1,lineHeight:ui*1.45,color:c.foregroundMuted}}>{warning||(chosen?skills?tr("命令放在草稿开头。确认后在输入框发送。","Commands go first. Review and send from the composer."):tr("保留原草稿和引用，发送前可修改。","Draft and quotes preserved. Edit before sending."):skills?tr("仅显示当前助手报告的项目。","Only options reported by this agent appear here."):tr("也可在空白输入框输入对应命令。","You can also type a command in an empty composer."))}</Text>
+   <Text accessibilityLiveRegion="polite" style={{fontSize:ui-1,lineHeight:ui*1.45,color:c.foregroundMuted}}>{warning||(chosen?skills?tr("命令放在草稿开头。确认后在输入框发送。","Commands go first. Review and send from the composer."):tr("保留原草稿和引用，发送前可修改。","Draft and quotes preserved. Edit before sending."):skills?(provider??"")+" · "+tr("仅显示当前助手报告的项目。","Only options reported by this agent appear here."):tr("也可在空白输入框输入对应命令。","You can also type a command in an empty composer."))}</Text>
    {chosen&&button(tr("放入输入框","Insert into chat"),apply,"",true)}
  </View>
 }

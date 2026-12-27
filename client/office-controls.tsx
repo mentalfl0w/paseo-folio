@@ -1,3 +1,5 @@
+import {attachMenu,shortcuts,type Shortcut} from "./attachment-menu";
+import {workspaceLabel} from "./folder-order";
 import {sourceId} from "../shared/excerpt";
 import {forget} from "./browse-state";
 import {tr} from "./lang";
@@ -43,7 +45,7 @@ import {shelf} from "./shelf";
 import {useCatalog} from "./use-catalog";
 import React,{useEffect,useRef,useState} from "react";
 import {View,Text,Pressable} from "react-native";
-import {Icon,ComposerPill,ScrollView,TextInput} from "@getpaseo/plugin/client/ui";
+import {Modal,Icon,ComposerPill,ScrollView,TextInput} from "@getpaseo/plugin/client/ui";
 import {useAgent,useComposers,useWorkspace,type PluginComposerPillItemProps,type PluginComposerPillPopoverProps,type PluginHostProps} from "@getpaseo/plugin/client";
 import {records} from "./results";
 import {manualRecords} from "../shared/manual-copy";
@@ -84,7 +86,7 @@ function useFiles({host,workspaceId,agentId}:PluginComposerPillPopoverProps|Plug
     agent.workspaceId!==workspaceId||workspace.directory!==agent.cwd)return null;
   return files;
 }
-function FileChoices(props:PluginComposerPillPopoverProps){
+function FileChoices(props:PluginComposerPillPopoverProps & {dialog?:boolean}){
   const files=useFiles(props),composers=useComposers({agentId:props.agentId});
   const composer=composers.length===1?composers[0]:undefined;
   const [error,fail]=useState(false);
@@ -122,14 +124,14 @@ function FileChoices(props:PluginComposerPillPopoverProps){
   const pins=shelf(w?.metadata??{}).pins.map(mapShelf(w?.metadata[anchorKey],data)).filter(p=>data?.paths.includes(p));
   const paths=[...new Set([...pins,...(files??[]).map(p=>locate(data,p)),...(data?.paths??[])])].filter(p=>p.toLowerCase().includes(query.trim().toLowerCase()));
   if(!files)return null;
-  return <View style={{padding:14,gap:8,width:320,maxWidth:"100%"}}>
+  return <View style={{padding:props.dialog?0:14,gap:8,width:props.dialog?"100%":320,maxWidth:"100%"}}>
     <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}>
-    <Text style={{fontSize:ui+2,fontWeight:"600",color:v.ink}}>{tr("引用资料","Reference files")}</Text>
+    {props.dialog?<Text style={{fontSize:ui,color:v.muted,flex:1}}>{tr("只引用工作区路径，不上传文件。","Reference paths only. No files uploaded.")}</Text>:<Text style={{fontSize:ui+2,fontWeight:"600",color:v.ink}}>{tr("引用资料","Reference files")}</Text>}
       <Pressable accessibilityRole="button" onPress={()=>select(multi?null:[])} style={{padding:7}}>
         <Text style={{color:v.emphasis,fontSize:ui}}>{multi?tr("取消多选","Cancel selection"):tr("多选","Select multiple")}</Text>
       </Pressable>
     </View>
-    <Text accessibilityLiveRegion="polite" style={{color:error?c.statusDanger:v.muted,fontSize:uiSize(props.theme,13)}}>{error?tr("未能添加，请检查文件和附件数量。","Check the file and attachment count."):tr("只引用工作区路径，不上传文件。","Only the workspace path is added. No file upload.")}</Text>
+    {(!props.dialog||error)&&<Text accessibilityLiveRegion="polite" style={{color:error?c.statusDanger:v.muted,fontSize:uiSize(props.theme,13)}}>{error?tr("未能添加，请检查文件和附件数量。","Check the file and attachment count."):tr("只引用工作区路径，不上传文件。","Only the workspace path is added. No file upload.")}</Text>}
     <TextInput accessibilityLabel={tr("按文件名查找","Find by name")} value={query} onChangeText={search} placeholder={tr("搜索当前文件夹里的资料","Search this folder")} autoFocus placeholderTextColor={c.foregroundMuted} style={{color:v.ink,fontSize:ui,padding:10,backgroundColor:v.canvas,borderRadius:9}}/>
     <ScrollView key={query} keyboardShouldPersistTaps="handled" style={{maxHeight:240}}>
       {paths.slice(0,40).map(path=><Pressable key={path} accessibilityRole={multi?"checkbox":"button"}
@@ -142,7 +144,10 @@ function FileChoices(props:PluginComposerPillPopoverProps){
         }}>
         {multi&&<Icon name={selection.includes(path)?"CheckCircle":"Circle"} size={16} color={selection.includes(path)?v.emphasis:c.foregroundMuted}/>}
         <FileMark path={path} theme={props.theme} compact/>
-        <Text numberOfLines={2} style={{fontSize:ui,color:c.foreground,flex:1}}>{path}</Text>
+        <View style={{flex:1,minWidth:0,gap:3}}>
+          <Text numberOfLines={2} style={{fontSize:ui,color:c.foreground}}>{path.slice(path.lastIndexOf("/")+1)}</Text>
+          <Text numberOfLines={2} style={{fontSize:uiSize(props.theme,13),color:v.muted}}>{(workspaceLabel(w)||tr("工作区","Workspace"))+"/"+path.slice(0,path.lastIndexOf("/")+1)}</Text>
+        </View>
         <Text style={{fontSize:ui-1,color:c.foregroundMuted}}>{pins.includes(path)?tr("我的收藏","Favorites"):files?.includes(path)?tr("本次对话","This chat"):tr("文件夹","Folders")}</Text>
       </Pressable>)}
       {!paths.length&&<Text style={{fontSize:ui-1,color:c.foregroundMuted}}>{data===undefined?tr("读取中…","Loading…"):tr("没有匹配的文件","No matching files")}</Text>}
@@ -156,15 +161,15 @@ function FileChoices(props:PluginComposerPillPopoverProps){
         <Text style={{color:v.onAccent,fontSize:ui}}>{tr("添加引用 · ","Add references · ")}{selection.length}</Text>
       </Pressable>
     </View>}
-    <Text style={{fontSize:ui-1,color:c.foregroundMuted}}>{paths.length>40||data?.partial?tr("仅显示部分文件，请缩小查找范围。","Partial results. Narrow your search."):data===null?tr("文件夹暂时不可用。","Folder unavailable."):multi?tr("切换搜索会保留选择，只插入文件名。","Search keeps your selections. Only names are inserted."):tr("点击文件即可插入名称，确认后再发送。","Click to insert the name. Review before sending.")}</Text>
+    <Text style={{fontSize:ui-1,color:c.foregroundMuted}}>{paths.length>40||data?.partial?tr("仅显示部分文件，请缩小查找范围。","Partial results. Narrow your search."):data===null?tr("文件夹暂时不可用。","Folder unavailable."):multi?tr("更换搜索词后，已选文件会保留。","Selections are kept across searches."):tr("选择文件添加引用，确认后再发送。","Choose a file to reference. Review before sending.")}</Text>
   </View>;
 }
-function ChatTools({pop,large,resize,files,web}:{files:boolean;web:boolean;pop:PluginComposerPillPopoverProps;large:boolean;resize:()=>void}){
-  const [browse,open]=useState<"sources"|"file"|"templates"|"skills"|null>(null);
+function ChatTools({pop,large,resize,files,web,initial}:{initial?:Shortcut;files:boolean;web:boolean;pop:PluginComposerPillPopoverProps;large:boolean;resize:()=>void}){
+  const [browse,open]=useState<"sources"|"file"|"templates"|"skills"|null>(initial==="more"?null:initial??null);
   const ui=pop.theme.fontSize?.base??14,c=pop.theme.colors,v=palette(c);
   if(browse==="sources")return <Sources pop={pop} back={()=>open(null)}/>;
-  if(browse==="file")return <FileChoices {...pop}/>;
-  if(browse)return <CommandPanel key={JSON.stringify([pop.host.id,pop.workspaceId,pop.agentId])} pop={pop} skills={browse==="skills"} back={()=>open(null)}/>;
+  if(browse==="file")return <FileChoices {...pop} dialog={!!initial}/>;
+  if(browse)return <CommandPanel key={JSON.stringify([pop.host.id,pop.workspaceId,pop.agentId])} dialog={!!initial} pop={pop} skills={browse==="skills"} back={()=>open(null)}/>;
   function item(label:string,icon:string,run:()=>void){
     return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run}
       style={({pressed})=>({flexDirection:"row",alignItems:"center",minHeight:ui>=17?48:44,gap:9,paddingHorizontal:10,paddingVertical:6,borderRadius:7,backgroundColor:pressed?v.soft:"transparent"})}>
@@ -178,9 +183,11 @@ function ChatTools({pop,large,resize,files,web}:{files:boolean;web:boolean;pop:P
     pop.openScreen({screenId:"home",params:{section,folder:pop.workspaceId,focusId:String(Date.now())}});
   }
   return <ScrollView style={{maxHeight:395}} contentContainerStyle={{padding:5,minWidth:176}}>
+    {!initial&&<>
     {files&&item(tr("引用文件","Reference a file"),"Files",()=>open("file"))}
     {item(tr("办公模板","Templates"),"FileText",()=>open("templates"))}
     {item(tr("技能与命令","Skills and commands"),"Sparkles",()=>open("skills"))}
+    </>}
     {web&&item(tr("引用来源","Sources"),"Quote",()=>open("sources"))}
     {web&&item(large?tr("恢复字号","Reset text size"):tr("放大字号","Larger text"),"Type",()=>{pop.close();resize()})}
     {web&&pop.workspaceId&&<View style={{borderTopWidth:1,borderColor:v.line,marginTop:4,paddingTop:4}}>
@@ -229,10 +236,26 @@ export function OfficeInput(props:PluginComposerPillItemProps){
     return ()=>{stop?.();release?.()};
   },[web,props.agentId,props.host.id,props.theme.colors,props.theme.fontSize?.base,props.theme.fontSize?.content]);
   
+  const [merged,integrate]=useState(false);
+  const [panel,open]=useState<Shortcut>();
+  useEffect(()=>{
+    const el=anchor.current as unknown as HTMLElement;
+    if(!web||!el)return;
+    const cleanup=attachMenu(el,props.theme,active,open,integrate);
+    if(!cleanup)integrate(false);
+    return cleanup;
+  },[scope,web,active,props.layout.compact,props.theme.colors,props.theme.fontSize?.base]);
+  const close=()=>open(undefined);
   return <View ref={anchor} collapsable={false} testID={large?"folio-composer-large":"folio-composer"} style={{flexDirection:"row",alignItems:"center",gap:6}}>
     {!!warning&&<Text accessibilityLiveRegion="polite" style={{fontSize:uiSize(props.theme,14),color:props.theme.colors.foreground}}>{warning}</Text>}
+    {merged?<View style={{display:"none"}}>{shortcuts.map(item=><View key={item.id} testID={"folio-icon-"+item.id}><Icon name={item.icon} size={props.theme.fontSize?.base??14} color={props.theme.colors.foregroundMuted}/></View>)}</View>:
     <ComposerPill icon="SlidersHorizontal" label={tr("办公工具","Office tools")} onPress={()=>props.openPopover(function Panel(pop){
       return <ChatTools pop={pop} large={large} resize={resize} files={!!files} web={web}/>;
-    })}/>
+    })}/>}
+    {panel&&<Modal title={shortcuts.find(x=>x.id===panel)!.title()} open onOpenChange={show=>{if(!show)close()}}>
+      <Modal.Content>
+        <ChatTools initial={panel} pop={{...props,close}} large={large} resize={resize} files={active} web={web}/>
+      </Modal.Content>
+    </Modal>}
   </View>;
 }
