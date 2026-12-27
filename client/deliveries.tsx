@@ -201,7 +201,7 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
     </View>}
     </Modal.Content></Modal>}
     {p&&<View style={{gap:20}}>
-     <Text style={{...style,fontWeight:"600"}}>{p.expired?tr("对比副本已过期，请核对原件","Comparison expired. Check the original."):p.changes?tr("与上次确认或收录时相比 · ","Since last review · ")+p.changes.length+tr(" 处差异"," changes"):r.review?tr("与对比版本内容一致","Same content as the saved version"):tr("首次审阅 · 当前内容","First review · Current content")}</Text>
+     <Text style={{...style,fontWeight:"600"}}>{p.expired?tr("对比副本已过期，请核对原件","Comparison expired. Check the original."):p.changes?tr("与上次确认或收录时相比 · ","Since last review · ")+p.changes.length+tr(" 处差异",p.changes.length===1?" change":" changes"):r.review?tr("与对比版本内容一致","Same content as the saved version"):tr("首次审阅 · 当前内容","First review · Current content")}</Text>
      {p.changes?.slice(0,limit).map((x,i)=><View key={i} style={{gap:15,padding:18,borderRadius:8,backgroundColor:c.surface1}}>
       <Text style={{...style,fontWeight:"600"}}>{place(x.after?.location??x.before?.location??"")} · {x.before?x.after?tr("修改","Edited"):tr("删除","Deleted"):tr("新增","Added")}</Text>
       {x.before&&<Text selectable style={{...style,borderLeftWidth:3,paddingLeft:10,borderColor:c.statusDanger}}>{tr("原文","Before")} · {x.before.text}</Text>}
