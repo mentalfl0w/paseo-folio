@@ -1,4 +1,5 @@
 import {tr} from "./lang";
+import {useCurrentWorkspace} from "./folder-nav";
 import {Planner} from "./planner";
 import {uiSize,leading} from "./visual";
 import {ContinueScene} from "./scene";
@@ -188,7 +189,9 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
     where: (w) => !w.background && !w.archivingAt,
     orderBy: ["lastPromptAt", "desc"],
   });
-  const scoped=sidebar&&filter!==3&&filter!==0&&filter!==6?(params.folder||(available.length===1?available[0].id:undefined)):undefined;
+  const lastWorkspace=useCurrentWorkspace(host.id);
+  const selected=params.folder||available.find(w=>w.id===lastWorkspace)?.id||(available.length===1?available[0].id:undefined);
+  const scoped=sidebar&&filter!==3&&filter!==0&&filter!==6?selected:undefined;
   const spaces=scoped?available.filter(w=>w.id===scoped):available;
   const folder=useWorkspace(spaces.length===1?spaces[0]:"");
   const small = width < Math.max(640,550*(theme.fontSize?.base??14)/14);

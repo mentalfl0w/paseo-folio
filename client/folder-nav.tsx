@@ -24,6 +24,9 @@ function remember(ref:Pick<WorkspaceRef,"hostId"|"id">){
  listeners.forEach(fn=>fn());
 }
 function subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn)}}
+export function useCurrentWorkspace(hostId:string){
+ return useSyncExternalStore(subscribe,()=>current.get(hostId));
+}
 function openFolderPage(ref:WorkspaceRef,section:"files"|"pending"|"new"){
  const open=launchers.get(ref.hostId);
  if(!open)return false;
@@ -46,7 +49,7 @@ export function Commands({theme,host,openScreen,currentScreen}:PluginSidebarItem
  const c=theme.colors;
  const [menu,show]=useState<"switch"|"add"|"">("");
  const spaces=useWorkspaces({hosts:[host.id],orderBy:folderOrder,where:w=>!w.background&&!w.archivingAt});
- const last=useSyncExternalStore(subscribe,()=>current.get(host.id));
+ const last=useCurrentWorkspace(host.id);
  const requested=currentScreen?.screenId==="home"?currentScreen.params.folder:undefined;
  const folder=spaces.find(w=>w.id===(requested||last))??(spaces.length===1?spaces[0]:undefined);
  useEffect(()=>{if(requested&&folder?.id===requested)remember(folder)},[requested,folder?.key]);

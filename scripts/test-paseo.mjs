@@ -134,6 +134,11 @@ try {
   await label("Other · 任务").click();
   await text("待审阅与对话提醒").waitFor();
   assert.equal(await label("Delivery").isVisible(),false);
+  await label("返回 Paseo").click();
+  await label("办公模式").click();
+  await text("今天想做什么？").waitFor();
+  await page.getByText(/当前文件夹.*Other/).last().waitFor();
+  assert.equal(await label("打开最近文件 Notes.md").isVisible(),false);
   await label("新对话 · Demo").click();
   await label("打开最近文件 Notes.md").waitFor();
   console.log("Verified quotes, attachment restoration, saved tasks and revision approval");
