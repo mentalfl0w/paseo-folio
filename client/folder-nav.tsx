@@ -1,3 +1,5 @@
+import {readerLabels} from "./web-chrome";
+import {readerId} from "./reader-target";
 import {plans} from "../shared/plan";
 import {remember as rememberSearch} from "./browse-state";
 import {tr} from "./lang";
@@ -5,10 +7,10 @@ import {uiSize} from "./visual";
 import {readFlag,FolderActions,Switcher,AddFolder} from "./folder-controls";
 import {folderOrder,workspaceLabel} from "./folder-order";
 import React,{useState,useEffect,useSyncExternalStore} from "react";
-import {View,Text,Pressable,ScrollView,TextInput} from "react-native";
+import {View,Text,Pressable} from "react-native";
 import {chatTabs} from "./passage";
 import {useWorkspaceLayout,useAgents,useAgent,useWorkspace,useWorkspaces,type WorkspaceRef,type AgentRef,type PluginSidebarItemProps,type PluginSidebarViewProps} from "@getpaseo/plugin/client";
-import {Icon,SidebarRow,Modal} from "@getpaseo/plugin/client/ui";
+import {Icon,SidebarRow,Modal,ScrollView,TextInput} from "@getpaseo/plugin/client/ui";
 import {forget} from "./browse-state";
 import {palette} from "./visual";
 import {folioIcon} from "./brand";
@@ -88,15 +90,17 @@ function ChatRow({view,title,restore=false,selected=false,status="",open}:{view:
  const [full,show]=useState(false);
  const c=view.theme.colors,base=view.theme.fontSize?.base??14;
  const name=title.trim()||tr("新对话","New chat");
+ // Shorten Folio-generated prompts for display only. Search and accessibility retain the full title.
+ const display=name.split(/\s+(?:下一步：|Next step: )(?=.+(?:只处理本次指定的内容，保留原件|Work only on this step\. Keep the original))/u,1)[0];
  const verb=restore?tr("恢复对话","Restore chat"):tr("继续对话","Resume chat");
  return <>
   <Pressable accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={verb+" "+name}
     accessibilityHint={tr("长按查看完整标题","Long press for the full title")} onPress={open} onLongPress={()=>show(true)}
     ref={node=>{if(node&&"setAttribute" in node&&typeof node.setAttribute==="function")node.setAttribute("title",name)}}
-    style={({pressed})=>({flexDirection:"row",alignItems:"center",backgroundColor:selected||pressed?c.surface2:"transparent",
-     borderRadius:8,minHeight:view.layout.compact?48:44,paddingVertical:10,paddingHorizontal:10,gap:8})}>
+    style={({pressed})=>({flexDirection:"row",alignItems:"center",backgroundColor:selected?c.surface0:pressed?c.surface2:"transparent",
+     borderRadius:8,minHeight:view.layout.compact?48:44,paddingVertical:8,paddingHorizontal:10,gap:8})}>
    <View style={{flex:1,minWidth:0,gap:4}}>
-    <Text numberOfLines={selected||base>=18?3:2} style={{fontSize:base,lineHeight:Math.ceil(base*1.48),color:c.foreground,fontWeight:selected?"500":"400"}}>{name}</Text>
+    <Text numberOfLines={base>=18?3:2} style={{fontSize:base,lineHeight:Math.ceil(base*1.48),color:c.foreground,fontWeight:selected?"600":"400"}}>{display}</Text>
     {!!status&&<Text style={{fontSize:uiSize(view.theme,13),color:c.foregroundMuted}}>{status}</Text>}
    </View>
    {restore&&<Icon name="History" color={c.foregroundMuted} size={15}/>}
@@ -124,11 +128,17 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
 
  const recent=useSyncExternalStore(subscribe,()=>activeHost);
  const w=useWorkspace(refValue),on=recent&&recent!==refValue.hostId?false:chosen?chosen===refValue.id:view.active.workspace?.key===refValue.key;
+ const section=useSyncExternalStore(subscribe,()=>page.get(refValue.hostId));
  const [actions,manage]=useState(false);
  const [expanded,toggle]=useState<boolean>(),[more,show]=useState(false);
  const title=workspaceLabel(w)||tr("文件夹","Folders"),match=title.toLowerCase().includes(term);
  const layout=useWorkspaceLayout(refValue.id);
- useWorkspaceLayout(refValue.id,s=>s.tabs);
+ const tabs=useWorkspaceLayout(refValue.id,s=>s.tabs);
+ const focused=useWorkspaceLayout(refValue.id,s=>s.focusedTabId);
+ const activeSpace=view.active.workspace?.key===refValue.key;
+ useEffect(()=>{
+  if(activeSpace)return readerLabels(tabs.flatMap(t=>t.panelId===readerId&&typeof t.params.path==="string"?[t.params.path]:[]));
+ },[activeSpace,tabs,focused,section]);
  const rows=useAgents({where:a=>a.workspace.key===refValue.key&&!a.background&&a.status!=="closed"&&(match||!!a.title?.toLowerCase().includes(term)),orderBy:["lastActivityAt","desc"]});
  useEffect(()=>{if(on)toggle(true)},[on]);
  const matches=term?plans(w?.metadata??{}).filter(p=>[p.title,p.note,...p.steps.map(s=>s.title)].some(t=>t.toLowerCase().includes(term))):[];
@@ -138,10 +148,13 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
    if(known.has(t.id)||(!match&&!t.title?.toLowerCase().includes(term)))return false;
    known.add(t.id);return true;
  });
- const total=rows.length+restored.length;
+ const chats=[...rows.map(agent=>({agent,tab:undefined})),...restored.map(tab=>({agent:undefined,tab}))];
+ const active=chats.findIndex(({agent,tab})=>agent?agent.key===view.active.agent?.key:tab?.tabId===focused);
+ const total=chats.length;
+ const shown=more||total<=6?chats:active>=6?chats.slice(0,5).concat(chats[active]):chats.slice(0,6);
  if(!w||(!match&&!total&&!matches.length&&!on))return null;
  const c=view.theme.colors,v=palette(c),visible=!!term||(expanded??(on||first));
- return <View style={{marginTop:8,gap:5}}>
+ return <View style={{marginTop:6,gap:3}}>
   <View style={{flexDirection:"row",alignItems:"center"}}>
    <Pressable accessibilityRole="button" accessibilityLabel={tr("打开工作区 ","Open workspace ")+title} accessibilityState={{selected:on}} style={{flex:1,flexDirection:"row",gap:9,alignItems:"center",padding:9}} onPress={()=>{
     remember(refValue);toggle(true);
@@ -149,7 +162,7 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
     if(view.layout.compact)view.dismiss();
    }}>
     <Icon name={on?"FolderOpen":"Folder"} size={16} color={on?v.emphasis:c.foregroundMuted}/>
-    <Text numberOfLines={1} style={{flex:1,fontSize:view.theme.fontSize?.base??14,fontWeight:on?"700":"500",color:v.ink}}>{title}</Text>
+    <Text numberOfLines={2} style={{flex:1,fontSize:view.theme.fontSize?.base??14,fontWeight:on?"600":"500",color:v.ink}}>{title}</Text>
 
    </Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel={tr("新对话 · ","New chat · ")+title} style={{padding:9}} onPress={()=>{toggle(true);openFolderPage(refValue,"new");if(view.layout.compact)view.dismiss()}}>
@@ -160,7 +173,7 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
    <Pressable accessibilityRole="button" accessibilityLabel={tr("展开或收起 ","Expand or collapse ")+title} accessibilityState={{expanded:visible}} onPress={()=>toggle(!visible)} style={{padding:8}}><Icon name={visible?"ChevronDown":"ChevronRight"} size={15} color={c.foregroundMuted}/></Pressable>
   </View>
   {actions&&<FolderActions theme={view.theme} folder={refValue} close={()=>manage(false)}/>}
-  {visible&&<View style={{borderLeftWidth:1,borderColor:v.line,marginLeft:16,paddingLeft:8,gap:5}}>
+  {visible&&<View style={{borderLeftWidth:1,borderColor:v.line,marginLeft:16,paddingLeft:6,gap:2}}>
    {!!term&&on&&!!w.directory&&<Pressable accessibilityRole="button" onPress={()=>{
      rememberSearch({page:7,host:refValue.hostId,workspace:refValue.id,directory:w.directory!,query:term.slice(0,100),paths:[]});
      openFolderPage(refValue,"files");
@@ -168,13 +181,9 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
    {matches.map(p=><Pressable key={p.id} accessibilityRole="button" style={{padding:10}} onPress={()=>openFolderPage(refValue,"pending")}>
     <Text numberOfLines={1} style={{color:c.foreground,fontSize:uiSize(view.theme,14)}}>{tr("任务 · ","Task · ")+p.title}</Text>
    </Pressable>)}
-   {rows.slice(0,more?rows.length:6).map(a=><Thread key={a.key} view={view} agent={a}/>)}
-   {restored.slice(0,more?restored.length:Math.max(0,6-rows.length)).map(t=>
-    <ChatRow key={t.tabId} view={view} title={t.title??""} restore
-     open={()=>{remember(refValue);layout.focus(t.tabId);view.navigation.openWorkspace(refValue);if(view.layout.compact)view.dismiss()}}/>)}
-   {!term&&!total&&<Pressable accessibilityRole="button" style={{minHeight:42,justifyContent:"center",padding:9}} onPress={()=>{remember(refValue);view.navigation.openWorkspace(refValue);if(view.layout.compact)view.dismiss()}}>
-    <Text style={{color:c.foregroundMuted,fontSize:uiSize(view.theme,13)}}>{tr("打开工作区","Open workspace")} →</Text>
-   </Pressable>}
+   {shown.map(({agent,tab})=>agent?<Thread key={agent.key} view={view} agent={agent}/>:
+    <ChatRow key={tab.tabId} view={view} title={tab.title??""} restore selected={!section&&activeSpace&&tab.tabId===focused}
+     open={()=>{remember(refValue);layout.focus(tab.tabId);view.navigation.openWorkspace(refValue);if(view.layout.compact)view.dismiss()}}/>)}
    {total>6&&<Pressable accessibilityRole="button" onPress={()=>show(!more)} style={{padding:9}}><Text style={{color:v.emphasis,fontSize:uiSize(view.theme,13)}}>{more?tr("收起","Collapse"):tr("更多对话","More chats")}</Text></Pressable>}
   </View>}
  </View>
@@ -188,14 +197,14 @@ function WorkspaceTools({view,spaces}:{view:ViewProps;spaces:readonly WorkspaceR
  const section=useSyncExternalStore(subscribe,()=>page.get(host));
  if(!ref||!w?.directory)return null;
  const c=view.theme.colors,title=workspaceLabel(w);
- return <View style={{paddingVertical:12,gap:4,borderBottomWidth:1,borderColor:c.border,marginBottom:10}}>
+ return <View style={{paddingVertical:8,gap:2,borderBottomWidth:1,borderColor:c.border,marginBottom:4}}>
   {spaces.some(s=>s.hostId!==ref.hostId)&&<Text numberOfLines={1} style={{marginHorizontal:10,fontSize:uiSize(view.theme,13),color:c.foregroundMuted}}>{title}</Text>}
   {([["files",tr("文件","Files"),"Files"],["chats",tr("对话","Chats"),"MessagesSquare"],["pending",tr("任务","Tasks"),"ListChecks"]] as const).map(([id,label,icon])=>
    <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:section===id}} accessibilityLabel={title+" · "+label} onPress={()=>{
     forget(ref.hostId);
     openFolderPage(ref,id);
     if(view.layout.compact)view.dismiss();
-   }} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:12,minHeight:view.layout.compact?46:38,padding:9,borderRadius:8,backgroundColor:section===id?c.surface0:pressed?c.surface1:"transparent"})}>
+   }} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:10,minHeight:view.layout.compact?46:42,padding:9,borderRadius:8,backgroundColor:section===id?c.surface0:pressed?c.surface1:"transparent"})}>
     <Icon name={icon} size={16} color={section===id?c.foreground:c.foregroundMuted}/>
     <Text style={{flex:1,fontWeight:section===id?"600":"400",fontSize:view.theme.fontSize?.base??14,color:c.foreground}}>{label}</Text>
    </Pressable>)}

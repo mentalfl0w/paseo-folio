@@ -1,4 +1,4 @@
-import {textPath,isReadable} from "./reader-target";
+import {textPath,isReadable,readerTitle} from "./reader-target";
 import {TextReader} from "./text-reader";
 import {tr} from "./lang";
 import React,{useEffect,useMemo,useState} from "react";
@@ -19,7 +19,7 @@ export function ReaderPanel(props:Props){
  const key=JSON.stringify([host.id,workspaceId,dir,path,retry]);
  const [info,set]=useState<{key:string;stamp:string;size:number;error?:string}>();
  const name=path.split("/").pop()!;
- useEffect(()=>{tab.setTitle(name)},[tab.setTitle,name]);
+ useEffect(()=>{tab.setTitle(readerTitle(name))},[tab.setTitle,name]);
  useEffect(()=>{
    if(!dir||!isReadable(path))return;
    let live=true;

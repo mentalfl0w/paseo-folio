@@ -134,7 +134,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
  const done=!!p&&(p.state==="done"||p.steps.length>0&&!remaining);
  const dirty=!!p&&recovery?.id===p.id;
  const home=props.term===undefined;
- return <View style={{gap:14,marginTop:home&&!p?22:0,paddingTop:home&&!p?20:0,borderTopWidth:home&&!p?1:0,borderColor:v.line}}>
+ return <View style={{gap:home&&!p?6:14,marginTop:home&&!p?10:0}}>
   {p?<Pressable accessibilityRole="button" onPress={close} style={{...row,minHeight:44,alignSelf:"flex-start"}}>
     <Icon name={home?"House":"ListChecks"} color={v.muted} size={17}/>
     <Text style={muted}>{home?tr("返回首页","Back to home"):tr("任务列表","Task list")}</Text>
@@ -159,7 +159,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
     <View style={{flex:1,minWidth:100,gap:5}}>
      <Text style={{...normal,fontWeight:"600"}}>{r.title}</Text>
      <Text numberOfLines={2} style={muted}>{r.steps.find(s=>!s.done)?.title||r.note||status(r.state)}</Text>
-     {!!r.steps.length&&<View style={{height:3,backgroundColor:v.line,borderRadius:5}}><View style={{height:3,borderRadius:5,width:(r.steps.filter(s=>s.done).length*100/r.steps.length+"%") as `${number}%`,backgroundColor:v.accent}}/></View>}
+     {!!r.steps.length&&<View style={{height:3,maxWidth:240,backgroundColor:v.line,borderRadius:5}}><View style={{height:3,borderRadius:5,width:(r.steps.filter(s=>s.done).length*100/r.steps.length+"%") as `${number}%`,backgroundColor:v.accent}}/></View>}
     </View>
     <Text style={muted}>{status(r.state)} {r.steps.length?progress(r):""}</Text>
     <Icon name="ChevronRight" size={18} color={v.emphasis}/>

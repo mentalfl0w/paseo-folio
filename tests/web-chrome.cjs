@@ -43,3 +43,23 @@ assert.match(css,/wide-shell.*folio-fold-tools.*workspace-pane-main.*folio-compo
 assert.doesNotMatch(css,/plugin-|permission|sidebar-footer-bottom-line"\],/);
 restore();
 assert.equal(removed,true);
+assert.doesNotMatch(css,/aria-selected="true"\]\s*\{[^}]*min-width/);
+const prefix="workspace-tab-plugin_key_workspace_11_paseo-folio_6_reader_";
+function fakeTab(name,caption){
+ const attrs={"aria-label":caption},leaf={nodeType:3,nodeValue:caption};
+ return {isConnected:true,attrs,leaf,dataset:{testid:prefix+name.length+"_"+name},
+  querySelectorAll:()=>[{get textContent(){return leaf.nodeValue},children:[],firstChild:leaf}],
+  getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]};
+}
+const path="Plan-tracked.docx",reader=fakeTab(path,"Folio reading"),foreign=fakeTab("Other.docx","Folio reading"),custom=fakeTab(path,"Custom");
+global.document={querySelectorAll:s=>s.includes("button")?[reader,foreign,custom]:[{}]};
+const cleanup=m.exports.readerLabels([path]);
+assert.equal(reader.leaf.nodeValue,"tracked · Plan.docx");
+assert.equal(reader.attrs["aria-label"],path);
+assert.equal(foreign.leaf.nodeValue,"Folio reading");
+assert.equal(custom.leaf.nodeValue,"Custom");
+cleanup();
+assert.equal(reader.leaf.nodeValue,"Folio reading");
+assert.equal(reader.attrs["aria-label"],"Folio reading");
+assert.equal(reader.attrs.title,undefined);
+delete global.document;

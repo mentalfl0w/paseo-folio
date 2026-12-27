@@ -121,6 +121,10 @@ try {
   await label("Demo · 对话").click();
   await text("这个工作区还没有对话。").waitFor();
   await label("Demo · 文件").click();
+  await label("打开资料 Notes.md").waitFor();
+  await label("选择资料 Notes.md").click();
+  await text("交给助手 (1)").waitFor();
+  await text("清空选择").click();
   await text("成果").click();
   assert.equal(await text("工作文件夹").isVisible(),false);
   await text("收录文件").click();

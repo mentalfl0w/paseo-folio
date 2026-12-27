@@ -607,7 +607,7 @@ function ObserveRecent({id,report}:{id:string;report:(id:string,rows:RecentEntry
  },[metadata,name,id,report]);
  return null;
 }
-export function RecentOutputs(props:Base & {folder?:string;term:string;more:()=>void}){
+export function RecentOutputs(props:Base & {home?:boolean;folder?:string;term:string;more:()=>void}){
  const spaces=useWorkspaces({hosts:[props.host.id],where:w=>(!props.folder||props.folder===w.id)&&!w.background&&!w.archivingAt});
  const c=props.theme.colors;
  const [groups,update]=useState<Record<string,RecentEntry[]>>({});
@@ -615,23 +615,23 @@ export function RecentOutputs(props:Base & {folder?:string;term:string;more:()=>
  const items=spaces.flatMap(w=>groups[w.id]??[]).filter(r=>props.term?(r.name+" "+r.path).toLowerCase().includes(props.term):!r.old).sort((a,b)=>b.at-a.at);
  const seen=new Set<string>();
  const rows=items.filter(r=>{const k=JSON.stringify([r.workspace,r.path]);if(seen.has(k))return false;seen.add(k);return true}).slice(0,6);
- return <View style={{borderTopWidth:1,borderColor:palette(c).line}}>
+ return <View style={{borderTopWidth:props.home?0:1,borderColor:palette(c).line}}>
   {spaces.map(w=><ObserveRecent key={w.key} id={w.id} report={report}/>)}
-  {rows.map(r=><RecentFile key={JSON.stringify([r.workspace,r.field])} {...props} {...r}/>)}
+  {rows.map(r=><RecentFile scoped={!!props.folder} key={JSON.stringify([r.workspace,r.field])} {...props} {...r}/>)}
   {!rows.length&&<Text style={{paddingVertical:20,fontSize:uiSize(props.theme,13),color:c.foregroundMuted}}>{props.term?tr("没有匹配的文件","No matching files"):tr("暂无已收录的文件","No tracked files yet")}</Text>}
-  <Pressable accessibilityRole="button" onPress={props.more} style={{paddingVertical:13,flexDirection:"row",gap:6,alignItems:"center",alignSelf:"flex-start"}}><Text style={{color:palette(c).ink,fontSize:uiSize(props.theme,13)}}>{tr("查看全部文件","View all files")}</Text><Icon name="ArrowRight" size={14} color={palette(c).ink}/></Pressable>
+  {!props.home&&<Pressable accessibilityRole="button" onPress={props.more} style={{paddingVertical:13,flexDirection:"row",gap:6,alignItems:"center",alignSelf:"flex-start"}}><Text style={{color:palette(c).ink,fontSize:uiSize(props.theme,13)}}>{tr("查看全部文件","View all files")}</Text><Icon name="ArrowRight" size={14} color={palette(c).ink}/></Pressable>}
  </View>
 }
-function RecentFile(p:Base & {workspace:string;path:string;at:number;name:string}){
+function RecentFile(p:Base & {scoped:boolean;workspace:string;path:string;at:number;name:string}){
  const layout=useWorkspaceLayout(p.workspace),c=p.theme.colors,v=palette(c);
  const [failed,fail]=useState(false);
  const list=useRpc(catalogRpc);
- const sheet=/\.(csv|xlsx)$/i.test(p.path);
+ const slash=p.path.lastIndexOf("/");
  return <Pressable accessibilityRole="button" accessibilityLabel={tr("打开最近文件 ","Open recent file ")+p.path} onPress={async()=>{
   try{layout.open(documentTarget(locate(await list({workspace:p.workspace}),p.path)),{placement:{type:"focused"}});p.navigation?.openWorkspace({workspaceId:p.workspace,serverId:p.host.id});}catch{fail(true)}
- }} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:12,paddingVertical:14,paddingHorizontal:6,borderBottomWidth:1,borderColor:v.line,backgroundColor:pressed?v.tint:c.surface0})}>
-  <Icon name={sheet?"Table2":"FileText"} size={20} color={sheet?v.ink:"#5076bb"}/>
-  <View style={{flex:1,minWidth:0,gap:4}}><Text numberOfLines={1} style={{color:c.foreground,fontSize:uiSize(p.theme,14),fontWeight:"500"}}>{p.path}</Text><Text numberOfLines={1} style={{color:c.foregroundMuted,fontSize:uiSize(p.theme,12)}}>{failed?tr("无法打开文件","Cannot open file"):p.name}</Text></View>
+ }} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:12,minHeight:52,paddingVertical:10,paddingHorizontal:6,borderBottomWidth:1,borderColor:v.line,backgroundColor:pressed?v.tint:c.surface0})}>
+  <FileMark compact path={p.path} theme={p.theme}/>
+  <View style={{flex:1,minWidth:0,gap:4}}><Text numberOfLines={2} style={{color:c.foreground,fontSize:uiSize(p.theme,14),fontWeight:"500"}}>{p.path.slice(slash+1)}</Text>{(failed||!p.scoped||slash>=0)&&<Text numberOfLines={1} style={{color:c.foregroundMuted,fontSize:uiSize(p.theme,12)}}>{failed?tr("无法打开文件","Cannot open file"):[!p.scoped&&p.name,slash>=0&&p.path.slice(0,slash)].filter(Boolean).join(" / ")}</Text>}</View>
   <Text style={{color:c.foregroundMuted,fontSize:uiSize(p.theme,12)}}>{written(p.at)}</Text><Icon name="ArrowUpRight" size={15} color={c.foregroundMuted}/>
  </Pressable>
 }

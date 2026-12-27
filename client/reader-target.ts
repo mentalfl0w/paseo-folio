@@ -7,3 +7,11 @@ export const isDocumentPanel=(id:string)=>id==="paseo/file"||id===readerId;
 export function documentTarget(path:string){
   return {panelId:isReadable(path)?readerId:"paseo/file",params:{path}};
 }
+
+// Preserve the distinguishing suffix when Paseo truncates long tab titles.
+// This is only a filename presentation rule, never an approval indicator.
+export function readerTitle(path:string){
+  const name=path.split("/").pop()!;
+  const parts=/^(.+)-(修订稿|审定稿|tracked|reviewed)(\.docx)$/i.exec(name);
+  return parts?parts[2]+" · "+parts[1]+parts[3]:name;
+}

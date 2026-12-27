@@ -1,3 +1,4 @@
+import {readerTitle} from "./reader-target";
 // Paseo Web 0.22.4. Only enhance a known control adjacent to our own mounted UI.
 // No writes to global settings, drafts, key bindings or other plugins' nodes.
 const inputSelector='[data-testid="message-input-root"] textarea[data-composer-input]';
@@ -93,9 +94,9 @@ export function foldFooter(anchor:HTMLElement){
   const tabs='[data-testid="wide-shell"]:has([data-testid="folio-fold-tools"]) [data-testid="workspace-pane-main"]:has([data-testid^="folio-composer"]) [data-testid="workspace-tabs-row"]';
   const dock='[data-testid="wide-shell"]:has([data-testid="folio-fold-tools"]) [data-testid="workspace-pane-main"]:has(:is([data-testid="folio-composer"],[data-testid="folio-composer-large"])) [data-testid="composer-dock-header"]';
   style.textContent=`
-    ${tabs}:has(button[data-testid^="workspace-tab-agent_"]) {min-height:44px!important}
-    ${tabs} button[data-testid^="workspace-tab-agent_"] {min-height:34px!important;max-width:clamp(160px,18vw,248px)!important;border-radius:7px!important}
-    ${tabs} button[data-testid^="workspace-tab-agent_"][aria-selected="true"] {min-width:clamp(160px,18vw,248px)!important;box-shadow:inset 0 -2px currentColor}
+    ${tabs}:has(button[data-testid^="workspace-tab-agent_"]) {min-height:40px!important}
+    ${tabs} button[data-testid^="workspace-tab-agent_"] {min-height:34px!important;max-width:clamp(148px,16vw,230px)!important;border-radius:7px!important}
+    ${tabs} button[data-testid^="workspace-tab-agent_"][aria-selected="true"] {font-weight:600!important;box-shadow:inset 0 -2px currentColor}
     ${dock} button:is([data-testid="changes-primary-cta"],[data-testid="changes-primary-cta-caret"],[data-testid="workspace-open-in-editor-primary"],[data-testid="workspace-open-in-editor-caret"],[data-testid="workspace-scripts-button"]),
     ${panelRoot} [data-testid^="worktree-setup-callout-"],
     ${panelRoot} :is([data-testid="sidebar-search"],[data-testid="sidebar-global-new-workspace"],[data-testid="sidebar-add-project"]) {display:none!important}
@@ -114,4 +115,39 @@ export function browseFolders(anchor:HTMLElement|null){
  if(!trigger)return false;
  trigger.click();
  return true;
+}
+
+// Paseo 0.22 resets tab.setTitle when a background reader is unmounted.
+// Match only Folio reader buttons whose host label reverted to the default.
+export function readerLabels(paths:readonly string[]){
+ if(!paths.length||typeof document==="undefined"||typeof MutationObserver==="undefined")return;
+ const prefix="workspace-tab-plugin_key_workspace_11_paseo-folio_6_reader_";
+ const names=new Map(paths.map(path=>[prefix+path.length+"_"+path,path]));
+ const undo=new Map<HTMLElement,()=>void>();
+ function sync(){
+  for(const [button,restore] of undo)if(!button.isConnected){restore();undo.delete(button)}
+  for(const button of document.querySelectorAll<HTMLElement>('[data-testid="wide-shell"] [data-testid="workspace-tabs-row"] button[data-testid^="'+prefix+'"]')){
+   const path=names.get(button.dataset.testid??"");
+   const original=button.getAttribute("aria-label");
+   if(!path||!original||!["Folio 阅读","Folio reading"].includes(original))continue;
+   const leaf=Array.from(button.querySelectorAll('div[dir="auto"]')).find(n=>!n.children.length&&n.textContent===original)?.firstChild;
+   if(!leaf||leaf.nodeType!==3)continue;
+   const name=readerTitle(path);
+   const title=button.getAttribute("title");
+   leaf.nodeValue=name;
+   button.setAttribute("aria-label",path);
+   if(!title)button.setAttribute("title",path);
+   undo.set(button,()=>{
+    if(leaf.nodeValue===name)leaf.nodeValue=original;
+    if(button.getAttribute("aria-label")===path)button.setAttribute("aria-label",original);
+    if(!title&&button.getAttribute("title")===path)button.removeAttribute("title");
+   });
+  }
+ }
+ const observer=new MutationObserver(sync);
+ for(const row of document.querySelectorAll('[data-testid="wide-shell"] [data-testid="workspace-tabs-row"]')){
+  observer.observe(row,{subtree:true,childList:true,attributes:true,attributeFilter:["aria-label"]});
+ }
+ sync();
+ return ()=>{observer.disconnect();undo.forEach(restore=>restore())};
 }

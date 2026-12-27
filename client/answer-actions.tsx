@@ -3,8 +3,8 @@ import {readableAnswer} from "./message-text";
 import {excerpt,sourceId} from "../shared/excerpt";
 import {useComposers} from "@getpaseo/plugin/client";
 import React,{useEffect,useRef,useState} from "react";
-import {View,Text,Pressable,TextInput} from "react-native";
-import {Icon,copyText} from "@getpaseo/plugin/client/ui";
+import {View,Text,Pressable} from "react-native";
+import {Icon,copyText,TextInput} from "@getpaseo/plugin/client/ui";
 import {useAgent,usePaseo,type PluginChatFooterItemProps} from "@getpaseo/plugin/client";
 import {answer,retryText,retryEnglish} from "./answer";
 import {palette} from "./visual";
@@ -14,6 +14,7 @@ export function AnswerActions({agentId,host,theme}:PluginChatFooterItemProps){
   const api=usePaseo(),agent=useAgent(agentId);
   const [row,set]=useState<ReturnType<typeof answer>>(),[mode,show]=useState<"edit"|"retry"|null>(null);
   const [value,edit]=useState(""),[notice,say]=useState(""),[busy,wait]=useState(false);
+  const [width,resize]=useState(0);
   const [more,expand]=useState(false);
   const lock=useRef(false);
   const idle=agent?.hostId===host.id&&agent.status==="idle"&&agent.attentionReason!=="permission";
@@ -77,19 +78,20 @@ export function AnswerActions({agentId,host,theme}:PluginChatFooterItemProps){
     }catch{say(tr("暂时无法确认发送结果，请先查看对话。","Check the chat before resending."))}
     finally{lock.current=false;wait(false)}
   }
+  const narrow=width>0&&width<ui*31;
   function button(label:string,icon:string,fn:()=>void,primary=false,disabled=false){
     return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={icon==="Ellipsis"?{expanded:more}:undefined} onPress={fn} disabled={disabled||busy}
-      style={({pressed})=>({flexDirection:"row",alignItems:"center",maxWidth:"100%",gap:4,minHeight:Math.max(32,ui+16),paddingHorizontal:6,borderRadius:6,
+      style={({pressed})=>({flexDirection:"row",alignItems:"center",maxWidth:"100%",gap:4,minHeight:Math.max(40,ui+20),paddingHorizontal:8,borderRadius:6,
         opacity:disabled||busy?.55:1,backgroundColor:primary?v.accent:pressed?v.soft:"transparent"})}>
-      <Icon name={icon} size={ui+2} color={primary?v.onAccent:c.foregroundMuted}/>
+      <Icon name={icon} size={ui+3} color={primary?v.onAccent:c.foregroundMuted}/>
       <Text style={{flexShrink:1,fontSize:ui,color:primary?v.onAccent:mode?c.foreground:c.foregroundMuted}}>{icon==="Copy"?tr("复制","Copy"):icon==="Quote"?tr("引用","Quote"):label}</Text>
     </Pressable>
   }
-  return <View testID="folio-answer-actions" style={{marginVertical:2,gap:4,maxWidth:820}}>
+  return <View testID="folio-answer-actions" onLayout={e=>resize(e.nativeEvent.layout.width)} style={{marginVertical:3,gap:4,width:"100%",maxWidth:820}}>
     {!mode?<View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:2}}>
       {button(tr("复制回答","Copy response"),"Copy",()=>{void copyText(body).then(()=>say(tr("已复制回答","Response copied")),()=>say(tr("复制失败，请选中文字后复制。","Copy failed. Select the text and copy manually.")))})}
       {composers.length===1&&typeof location!=="undefined"&&button(tr("引用回答","Quote response"),"Quote",quote)}
-      {button(tr("重新生成","Regenerate"),"RefreshCw",()=>{say("");show("retry")})}
+      {(!narrow||more)&&button(tr("重新生成","Regenerate"),"RefreshCw",()=>{say("");show("retry")})}
       {more&&!!row.question.trim()&&button(tr("编辑提问","Edit prompt"),"Pencil",()=>{say("");edit(row.question);show("edit")})}
       <View testID={more?"folio-native-open":"folio-native-folded"}>
         {button(more?tr("收起","Collapse"):tr("更多","More"),"Ellipsis",()=>expand(x=>!x))}

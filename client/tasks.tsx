@@ -270,7 +270,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
       {spaces.map((s) => (
         <Observe key={s.key} id={s.id} nav={navigation} report={report} />
       ))}
-      <View style={{width:"100%", maxWidth:writing?792:taskPage?860:current.pages.includes(4)?820:920, paddingBottom:writing&&!small?80:0}}>
+      <View style={{width:"100%", maxWidth:writing||taskPage?860:current.pages.includes(4)?820:current.pages.includes(9)?1040:920, paddingBottom:writing&&!small?80:0}}>
         {sidebar&&!writing&&!detail&&<View style={{flexDirection:"row",alignItems:"center",gap:10,marginBottom:12}}>
           <Pressable accessibilityRole="button" onPress={()=>change(4)} style={{minHeight:44,flexDirection:"row",alignItems:"center",gap:7}}>
             <Icon name="House" size={16} color={v.muted}/><Text style={muted}>{tr("首页","Home")}</Text>
@@ -287,7 +287,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
           </View>
           {writing&&scoped&&<Planner folder={scoped} focus={setDetail} {...{host,theme,navigation}}/>}
         </View>}
-        {writing&&!detail&&<View style={{marginTop:22}}>
+        {writing&&!detail&&<View style={{marginTop:18}}>
           <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:4,borderBottomWidth:1,borderColor:v.line,marginBottom:8}}>
             {([ [8,tr("最近文件","Recent files")],[2,tr("最近对话","Recent chats")] ] as const).map(([id,label])=>
               <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:recent===id}} onPress={()=>setRecent(id)}
@@ -299,7 +299,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
               <Text style={muted}>{recent===8?tr("全部成果","All deliverables"):tr("全部对话","All chats")} →</Text>
             </Pressable>
           </View>
-          {recent===8?<RecentOutputs folder={scoped} theme={theme} host={host} navigation={navigation} term="" more={()=>change(9)}/>:
+          {recent===8?<RecentOutputs home folder={scoped} theme={theme} host={host} navigation={navigation} term="" more={()=>change(9)}/>:
             <Activity folder={scoped} theme={theme} host={host} navigation={navigation} term=""/>}
         </View>}
         {!writing&&<>
@@ -327,7 +327,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
             {!!q && <Pressable accessibilityRole="button" accessibilityLabel={tr("清除","Clear")} style={{minHeight:44,minWidth:44,alignItems:"center",justifyContent:"center"}} onPress={()=>set("")}><Icon name="X" size={15} color={c.foregroundMuted}/></Pressable>}
           </View>}
         </View>
-        {filter===10?<>{spaces.map(s=><Planner key={JSON.stringify([s.key,params.focusId])} folder={s.id} term={term} hideHeading={taskPage&&spaces.length===1} focus={setDetail} {...{theme,host,navigation}}/>)}{!detail&&<Inbox key={host.id+scoped} folder={scoped} {...{theme,host,navigation,term}}/>}</>:filter===9?<Catalog scoped={!!scoped} key={host.id+scoped} {...{theme,host,navigation,term,small}} ids={spaces.map(s=>s.id)}/>:filter === 7 ? (
+        {filter===10?<>{spaces.map(s=><Planner key={JSON.stringify([s.key,params.focusId])} folder={s.id} term={term} hideHeading={taskPage&&spaces.length===1} focus={setDetail} {...{theme,host,navigation}}/>)}{!detail&&<Inbox key={host.id+scoped} folder={scoped} {...{theme,host,navigation,term}}/>}</>:filter===9?<Catalog key={host.id+scoped} {...{theme,host,navigation,term,small}} ids={spaces.map(s=>s.id)}/>:filter === 7 ? (
           <Search
             key={JSON.stringify([host.id,scoped,params.focusId])}
             ids={spaces.map((w) => w.id)}

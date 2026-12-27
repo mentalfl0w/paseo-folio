@@ -51,10 +51,10 @@ export function SectionChrome(){
 }
 export function Landscape({small,theme,folder}:{folder?:string;small:boolean;theme:PluginScreenProps["theme"]}){
  const v=palette(theme.colors);
- return <View style={{minHeight:small?100:148,justifyContent:"center",paddingHorizontal:small?4:10,gap:10}}>
+ return <View style={{minHeight:small?108:136,justifyContent:"center",paddingHorizontal:small?4:10,gap:10}}>
   {typeof document!=="undefined"&&React.createElement("style",null,chrome)}
-  {typeof document!=="undefined"&&React.createElement("img",{alt:"",src:"data:image/svg+xml;charset=utf-8,"+(v.light?art:night),style:{position:"absolute",opacity:small?.52:v.light?1:.95,right:0,bottom:0,width:small?"57%":"64%",height:"100%",objectFit:"cover",objectPosition:"76% 50%",maskImage:"radial-gradient(ellipse 59% 54% at 64% 50%,black 42%,transparent 98%)",pointerEvents:"none"}})}
-  <Text accessibilityRole="header" style={{fontWeight:"600",fontSize:uiSize(theme,small?25:34),color:v.ink,letterSpacing:-.6}}>{tr("今天想做什么？","What’s on your mind?")}</Text>
+  {typeof document!=="undefined"&&React.createElement("img",{alt:"",src:"data:image/svg+xml;charset=utf-8,"+(v.light?art:night),style:{position:"absolute",opacity:small?.36:v.light?1:.95,right:0,bottom:0,width:small?"57%":"64%",height:"100%",objectFit:"cover",objectPosition:"76% 50%",maskImage:"radial-gradient(ellipse 59% 54% at 64% 50%,black 42%,transparent 98%)",pointerEvents:"none"}})}
+  <Text accessibilityRole="header" style={{fontWeight:"600",fontSize:uiSize(theme,small?23:26),color:v.ink,maxWidth:small?"86%":"65%",letterSpacing:-.4}}>{tr("今天想做什么？","What’s on your mind?")}</Text>
   <Text numberOfLines={1} style={{maxWidth:small?"100%":"63%",fontSize:uiSize(theme,14),color:v.muted}}>{folder?tr("当前文件夹  /  ","Workspace  /  ")+folder:tr("选择文件夹，开始对话","Choose a folder to get started")}</Text>
  </View>
 }

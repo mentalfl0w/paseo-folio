@@ -20,7 +20,7 @@ import {handoffRefs} from "./launch";
 import {LaunchTask} from "./launch-task";
 import {palette} from "./visual";
 
-type Props=Pick<PluginScreenProps,"host"|"theme"|"navigation">&{ids:string[];term:string;small:boolean;scoped?:boolean};
+type Props=Pick<PluginScreenProps,"host"|"theme"|"navigation">&{ids:string[];term:string;small:boolean};
 function Folder({id,active,choose,theme}:{id:string;active:boolean;choose:()=>void;theme:Props["theme"]}){
  const w=useWorkspace(id),v=palette(theme.colors);
  return <Pressable accessibilityRole="button" accessibilityState={{selected:active}} onPress={choose} style={{padding:10,backgroundColor:active?v.soft:"transparent",borderRadius:10,flexDirection:"row",gap:7,alignItems:"center",maxWidth:"100%"}}>
@@ -45,7 +45,7 @@ export function Catalog(props:Props){
   <Files key={active} {...props} id={active} lock={lock}/>
  </View>;
 }
-function Files({id,host,navigation,theme,small,term,lock,scoped}:Props&{id:string;lock:(x:boolean)=>void}){
+function Files({id,host,navigation,theme,small,term,lock}:Props&{id:string;lock:(x:boolean)=>void}){
  const w=useWorkspace(id),layout=useWorkspaceLayout(id),c=theme.colors,v=palette(c);
  const dir=w?.hostId===host.id?w.directory:null;
  const {data,reload}=useCatalog(id,dir);
@@ -90,10 +90,15 @@ function Files({id,host,navigation,theme,small,term,lock,scoped}:Props&{id:strin
  const kind=(p:string)=>copies.has(p)?2:ai.has(p)?1:0;
  const visible=(data?.paths??[]).filter(p=>p.toLocaleLowerCase().includes(term)&&(!filter||(filter===4?pins.includes(p):kind(p)===filter-1)));
  const titles=[tr("文件夹资料","Workspace files"),tr("助手生成","Generated"),tr("人工另存","Saved copy")];
- return <View style={{backgroundColor:c.surface0,borderWidth:1,borderColor:v.line,borderRadius:17,overflow:"hidden"}}>
-  <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:10,padding:17,backgroundColor:v.canvas}}>
-    <Icon name="Folder" size={18} color={v.emphasis}/>
-    <Text style={{color:v.ink,fontWeight:"600",fontSize:uiSize(theme,15),flexShrink:1}} numberOfLines={1}>{scoped?tr("资料","References"):workspaceLabel(w)}</Text>
+ return <View style={{backgroundColor:c.surface0,borderWidth:1,borderColor:v.line,borderRadius:12,overflow:"hidden"}}>
+  <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:10,paddingVertical:9,paddingHorizontal:small?6:12,backgroundColor:v.canvas}}>
+    {!draft&&
+   <View style={{flexDirection:"row",gap:3,flexWrap:"wrap",flexShrink:1}}>
+   {[tr("全部","All"),tr("我的收藏","Favorites"),...titles].map((label,index)=>({label,i:[0,4,1,2,3][index]})).map(({label,i})=><Pressable key={label} accessibilityRole="button" accessibilityState={{selected:filter===i}} onPress={()=>choose(i)} style={{minHeight:44,justifyContent:"center",paddingHorizontal:10,paddingVertical:7,borderRadius:8,backgroundColor:filter===i?v.soft:"transparent"}}>
+     <Text style={{fontSize:uiSize(theme,13),fontWeight:filter===i?"600":"400",color:filter===i?v.emphasis:c.foregroundMuted}}>{label}</Text>
+   </Pressable>)}
+   </View>
+    }
     <Text style={{color:c.foregroundMuted,fontSize:uiSize(theme,13)}}>{data?visible.length+tr(" 份"," files"):""}</Text>
     <View style={{flexGrow:1}}/>
     {!draft&&data&&selected.length>0&&<>
@@ -110,27 +115,23 @@ function Files({id,host,navigation,theme,small,term,lock,scoped}:Props&{id:strin
   </View>:<>
    {data&&moved.length>0&&<Text style={{fontSize:uiSize(theme,13),color:v.emphasis,paddingHorizontal:18,paddingVertical:10}}>{tr("已找到移动过的文件 ·","Moved files found ·")}{moved.length} {tr("份","files")}</Text>}
    {data&&<Bundles {...{theme,groups,selected,busy,save}} available={data.paths} select={paths=>{choose(0);pick(paths);more(500);say("")}}/>}
-   <View style={{flexDirection:"row",gap:6,flexWrap:"wrap",paddingHorizontal:16,paddingVertical:12}}>
-   {[tr("全部","All"),tr("我的收藏","Favorites"),...titles].map((label,index)=>({label,i:[0,4,1,2,3][index]})).map(({label,i})=><Pressable key={label} accessibilityRole="button" accessibilityState={{selected:filter===i}} onPress={()=>choose(i)} style={{minHeight:44,justifyContent:"center",paddingHorizontal:12,paddingVertical:8,borderRadius:18,backgroundColor:filter===i?v.soft:"transparent"}}>
-     <Text style={{fontSize:uiSize(theme,13),fontWeight:filter===i?"600":"400",color:filter===i?v.emphasis:c.foregroundMuted}}>{label}</Text>
-   </Pressable>)}
-   </View>
    {(note||data?.partial||!visible.length||selected.length>=8)&&<Text style={{color:c.foregroundMuted,padding:14}}>{note||(data===null?tr("暂时无法读取，请刷新。","Cannot read. Refresh to retry."):!data?tr("正在读取文件列表…","Loading files…"):data.partial?tr("仅列出部分文件，最多显示 500 份。","Partial list · Up to 500 files"):selected.length>=8?tr("一次可选择 8 份文件。","Select up to 8 files."):filter===4&&!pins.length?tr("点击文件右侧的书签，即可收藏常用资料。","Use the bookmark next to a file to save it to Favorites."):tr("没有符合条件的文件。","No matching files"))}</Text>}
    {visible.slice(0,limit).map(path=>{
     const pinned=pins.includes(path),on=selected.includes(path),title=titles[kind(path)],i=path.lastIndexOf("/");
-    return <View key={path}><View style={{flexDirection:"row",alignItems:"center",paddingHorizontal:small?5:16,paddingVertical:10,gap:small?2:8,borderTopWidth:1,borderColor:v.line,backgroundColor:on?v.soft:"transparent"}}>
+    return <View key={path}><View style={{flexDirection:"row",alignItems:"center",paddingHorizontal:small?5:16,paddingVertical:6,gap:small?2:8,borderTopWidth:1,borderColor:v.line,backgroundColor:on?v.soft:"transparent"}}>
      <Pressable accessibilityRole="checkbox" accessibilityLabel={tr("选择资料 ","Select file ")+path} accessibilityState={{checked:on}} disabled={!on&&selected.length>=8} onPress={()=>pick(on?selected.filter(p=>p!==path):[...selected,path])} style={{minHeight:44,minWidth:44,alignItems:"center",justifyContent:"center"}}>
       <Icon name={on?"SquareCheck":"Square"} size={18} color={on?v.emphasis:c.foregroundMuted}/>
      </Pressable>
-     <Pressable accessibilityRole="button" accessibilityLabel={tr("打开资料 ","Open file ")+path} style={{flex:1,flexDirection:"row",alignItems:"center",gap:13}} onPress={()=>open(path)}>
-      <FileMark path={path} theme={theme}/>
-      <View style={{flex:1,gap:6}}><Text numberOfLines={2} style={{color:v.ink,fontWeight:"600",fontSize:uiSize(theme,15)}}>{path.slice(i+1)}</Text>
-       <Text numberOfLines={1} style={{color:c.foregroundMuted,fontSize:uiSize(theme,12)}}>{(small?title+"  ·  ":"")+(i<0?fileDescription(path):path.slice(0,i))}</Text>
+     <Pressable accessibilityRole="button" accessibilityLabel={tr("打开资料 ","Open file ")+path} style={{flex:1,minHeight:44,flexDirection:"row",alignItems:"center",gap:small?7:12}} onPress={()=>open(path)}>
+      <FileMark compact path={path} theme={theme}/>
+      <View style={{flex:1,minWidth:0,gap:3}}><Text numberOfLines={2} style={{color:v.ink,fontWeight:"500",fontSize:uiSize(theme,15)}}>{path.slice(i+1)}</Text>
+       {(small||i>=0)&&<Text numberOfLines={2} style={{color:c.foregroundMuted,fontSize:uiSize(theme,12)}}>{[small&&title,i>=0&&path.slice(0,i),small&&fileDescription(path)].filter(Boolean).join("  ·  ")}</Text>}
       </View>
-      {!small&&<Text style={{color:kind(path)?v.emphasis:c.foregroundMuted,fontSize:uiSize(theme,13)}}>{title}</Text>}
+      {!small&&<><Text style={{width:uiSize(theme,13)*10,color:v.muted,fontSize:uiSize(theme,13)}}>{fileDescription(path)}</Text>
+       <Text style={{width:uiSize(theme,13)*8,color:v.muted,fontSize:uiSize(theme,13)}}>{title}</Text></>}
      </Pressable>
      <Pressable accessibilityRole="button" accessibilityLabel={tr("资料关联 ","Related files ")+path} accessibilityState={{expanded:detail===path}} onPress={()=>show(detail===path?"":path)} style={{padding:12,borderRadius:8,backgroundColor:detail===path?v.soft:"transparent"}}>
-      <Icon name={queue.includes(path)?"Clock3":"Link2"} size={20} color={detail===path||queue.includes(path)?v.emphasis:c.foregroundMuted}/>
+      <Icon name={queue.includes(path)?"Clock3":"Link2"} size={17} color={detail===path||queue.includes(path)?v.emphasis:c.foregroundMuted}/>
      </Pressable>
      <Pressable accessibilityRole="button" accessibilityLabel={(pinned?tr("取消收藏 ","Remove favorite "):tr("收藏 ","Favorite "))+path} disabled={busy} onPress={()=>{
        if(!pinned&&pins.length>=maxPins){say(tr("最多收藏 50 份文件。","Save up to 50 favorites."));return}
