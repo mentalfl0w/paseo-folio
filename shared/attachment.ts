@@ -11,6 +11,17 @@ export const sentFiles=z.array(z.object({
 export type SentFile=z.infer<typeof sentFiles>[number];
 export const readUpload=defineRpc({
  name:"folio.upload.preview",
- input:z.object({workspace:z.string().min(1),agent:z.string().min(1),id:z.string(),offset:z.number().int().min(0).max(previewLimit-1)}),
+ input:z.object({workspace:z.string().min(1),agent:z.string().min(1),seq:z.number().int().positive().optional(),id:z.string(),offset:z.number().int().min(0).max(previewLimit-1)}),
  output:z.instanceof(Uint8Array)
+});
+
+export const historyGroup=z.object({
+ messageId:z.string().min(1),seq:z.number().int().positive(),
+ files:z.array(sentFiles.element).min(1).max(64)
+});
+export type HistoryGroup=z.infer<typeof historyGroup>;
+export const uploadHistory=defineRpc({
+ name:"folio.upload.history",
+ input:z.object({workspace:z.string().min(1),agent:z.string().min(1)}),
+ output:z.array(historyGroup)
 });

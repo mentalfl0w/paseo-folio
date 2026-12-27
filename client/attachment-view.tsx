@@ -3,6 +3,7 @@ import {View,Text,Image,Pressable,useWindowDimensions} from "react-native";
 import {HtmlFrame,Modal,ScrollView,Icon} from "@getpaseo/plugin/client/ui";
 import {useRpc,type PluginHostProps} from "@getpaseo/plugin/client";
 import {previewLimit,readUpload,type SentFile} from "../shared/attachment";
+import {formatSize} from "./attachment-layout";
 import {tr} from "./lang";
 import {uiSize} from "./visual";
 import {officeHtml} from "./office";
@@ -19,9 +20,8 @@ export function Thumbnail({file}:{file:File}){
  return src?<Image source={{uri:src}} resizeMode="cover" style={{width:36,height:36,borderRadius:6}} onError={()=>set("")}/>:null;
 }
 
-export type Attachment=File|(SentFile&{workspace:string;agent:string});
+export type Attachment=File|(SentFile&{workspace:string;agent:string;seq?:number});
 export const nameOf=(item:Attachment)=>"fileName" in item?item.fileName:item.name;
-export const formatSize=(n:number)=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.ceil(n/1024)+" KB";
 type Content={image:string}|{text:string;partial:boolean}|{html:string}|{error:string};
 
 function render(bytes:Uint8Array,name:string):Content{
@@ -55,7 +55,7 @@ function Body({item,theme}:{item:Attachment;theme:Theme}){
        const {agent,workspace,id}=item;
        const bytes=new Uint8Array(item.size);
        for(let offset=0;offset<bytes.length;){
-         const part=await read({agent,workspace,id,offset});
+         const part=await read({agent,workspace,id,offset,seq:item.seq});
          if(!live||!part.length)throw Error();
          bytes.set(part,offset);offset+=part.length;
        }

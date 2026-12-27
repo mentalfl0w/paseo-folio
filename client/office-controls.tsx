@@ -1,5 +1,6 @@
 import {AttachmentView,type Attachment} from "./attachment-view";
-import {sentFiles,sentKey} from "../shared/attachment";
+import {sentAttachments} from "./sent-attachments";
+import {sentFiles,sentKey,uploadHistory,type HistoryGroup} from "../shared/attachment";
 import {chatAttachments} from "./chat-attachments";
 import {fileItem} from "./file-item";
 import {attachMenu,shortcuts,type Shortcut} from "./attachment-menu";
@@ -212,7 +213,26 @@ export function OfficeInput(props:PluginComposerPillItemProps){
   const list=useRpc(catalogRpc);
   const [warning,warn]=useState("");
   const [preview,inspect]=useState<{items:Attachment[];index:number}>();
-  const received=sentFiles.safeParse(agent?.metadata[sentKey]).data??[];
+  const history=useRpc(uploadHistory);
+  const [archive,store]=useState<{scope:string;groups:HistoryGroup[]}>();
+  const groups=archive?.scope===scope?archive.groups:undefined;
+  const fallback=sentFiles.safeParse(agent?.metadata[sentKey]).data??[];
+  const received=groups?.length?groups.flatMap(g=>g.files.map(f=>({...f,seq:g.seq}))):fallback;
+  useEffect(()=>{
+    if(!active||!web||!agent)return;
+    let live=true;
+    const timer=setTimeout(()=>{
+      void history({workspace:props.workspaceId,agent:props.agentId}).then(groups=>{
+        if(live)store({scope,groups});
+      }).catch(()=>{if(live)store(undefined)});
+    },150);
+    return ()=>{live=false;clearTimeout(timer)};
+  },[scope,web,active,history,agent?.status]);
+  useEffect(()=>{
+    if(!active||!web||!groups)return;
+    return sentAttachments(anchor.current as unknown as HTMLElement,groups,(g,index)=>
+      inspect({items:g.files.map(f=>({...f,seq:g.seq,workspace:props.workspaceId,agent:props.agentId})),index}));
+  },[scope,web,active,groups]);
   useEffect(()=>{
     inspect(undefined);
     if(active&&web)return chatAttachments(anchor.current as unknown as HTMLElement,(items,index)=>inspect({items,index}));

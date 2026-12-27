@@ -25,6 +25,7 @@ Folio runs as a directory or npm plugin inside Paseo. Its stable plugin ID is `p
 ## State and compatibility
 
 - Chat drafts use tab session storage keyed by host and folder. Attachments and authorization are excluded. Tasks and tracked records use Paseo workspace metadata. Document drafts and review archives also use host storage under PASEO_HOME. Treat these as user data.
+- Paseo 0.22.4 omits ordinary upload IDs from the public timeline. `server/attachment-history.ts` reads active user rows for one agent from the local timeline database in read-only mode. It extracts IDs from host-appended file descriptions and image records. Previews bind to the message ID and recheck workspace, agent, sequence and upload ID. Incompatible schemas fall back to initial message metadata and native previews. No files are copied.
 - `shared/tool-state.ts` distinguishes registration from the latest observed execution. A blocked, occupied or unavailable tool must not inherit earlier success. A missing record does not prove that a third-party tool never ran.
 - Prefer Paseo APIs. Keep web-only adjustments scoped to Folio-owned surfaces. The home header uses Paseo web selectors in `client/landscape.tsx`. Check native navigation, sidebar controls, narrow layouts and co-installed plugins after host changes.
 - Read UI strings through `client/lang.ts` and sizing through `client/visual.ts`. Keep provider names, filenames and document contents unchanged.

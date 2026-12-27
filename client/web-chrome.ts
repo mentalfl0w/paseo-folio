@@ -1,3 +1,4 @@
+import {cardWidth} from "./attachment-layout";
 import {readerTitle} from "./reader-target";
 // Paseo Web 0.22.4. Only enhance a known control adjacent to our own mounted UI.
 // No writes to global settings, drafts, key bindings or other plugins' nodes.
@@ -37,9 +38,10 @@ export function enhanceInput(anchor:HTMLElement,colors?:PluginHostProps["theme"]
       const pill='[data-testid="composer-plugin-resource-attachment-pill"]';
       const labels='button:is([aria-label*="摘录"],[aria-label*="Excerpt"],[aria-label*="文件路径"],[aria-label*="File path"])';
       const resource=pill+':has(svg.lucide-quote):has('+labels+')';
-      const file='[data-testid="composer-file-attachment-pill"]';
+      const file=':is([data-testid="composer-file-attachment-pill"],[data-testid="composer-image-attachment-pill"])';
+      const card=':is([data-folio-input],[data-folio-list]) '+file;
       const withQuote=':is(:has('+file+'),:has('+pill+' svg.lucide-quote):has('+pill+' '+labels+'))';
-      const quote='[data-folio-input] :is('+resource+','+file+')';
+      const quote=':is([data-folio-input] '+resource+','+card+')';
       const line='[data-folio-input] [data-testid="attachment-line"]'+withQuote;
       skin.textContent=`
         ${prose} :is(p,li),${chat} [data-testid="user-message"] [data-message-text="true"] {
@@ -64,6 +66,30 @@ export function enhanceInput(anchor:HTMLElement,colors?:PluginHostProps["theme"]
         ${quote} button:first-child div[dir="auto"]:last-child{font-size:${size?.sm??12}px!important;color:${v?.muted||"inherit"}!important}
         ${quote} button:last-child {min-width:42px!important;min-height:44px!important}
         ${quote} button:last-child svg {width:17px!important;height:17px!important}
+        [data-folio-list]:has(${file}):not(:has(> :not(${file}))){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,${cardWidth(ui)}px),1fr));gap:8px!important;padding:8px;box-sizing:border-box}
+        ${line}>div${withQuote}{gap:8px!important}
+        ${card}{width:${cardWidth(ui)}px!important;min-height:52px!important;border:1px solid ${v?.line||"currentColor"}!important;border-left:3px solid ${v?.muted||"currentColor"}!important}
+        [data-folio-list] ${file}{width:100%!important}
+        ${card}>button:first-child{flex:1!important;padding-inline:10px 0!important;align-items:center!important}
+        ${card}>button:last-child{width:44px!important}
+        ${card} [data-folio-size]::after{content:" · " attr(data-folio-size)}
+        ${card}>button:first-child>div:nth-child(2):not([dir]){display:contents!important}
+        ${card}>button:first-child>div:first-child{grid-column:1;grid-row:1/3;align-self:center}
+        ${card}>button:first-child div[dir="auto"]{grid-column:2;justify-self:stretch;text-align:left;min-width:0!important}
+        ${line}>div${withQuote}{width:100%!important;max-width:100%!important}
+        ${card}>button:first-child{grid-template-rows:auto auto!important;row-gap:0!important;padding-block:6px!important}
+        ${card}>button:last-child{min-width:44px!important}
+        [data-folio-input] [data-testid="composer-attachment-tray"]:has([data-folio-fold-files]){flex-direction:column!important;align-items:stretch!important;height:auto!important;gap:6px}
+        [data-folio-input] [data-folio-fold-files]{align-self:flex-start;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:${v?.soft||"transparent"};color:${v?.ink||"inherit"};font:inherit;font-size:${ui}px;cursor:pointer}
+        [data-folio-fold-files]::after{display:inline-block;margin:0 4px 3px 12px;content:"";width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg)}
+        [data-folio-fold-files][aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:0}
+        ${line}[data-folio-collapsed=true]{height:0!important;min-height:0!important;overflow:hidden!important;visibility:hidden!important}
+        ${line}[data-folio-collapsed=false]{max-height:${2*Math.max(54,Math.ceil(15+ui*1.4+(size?.sm??12)*1.4))+8}px!important}
+        [data-folio-input] [data-testid="composer-attachment-tray"]{container-type:inline-size}
+        @container (max-width:559px){${card}{width:100%!important}}
+        [data-folio-sent]{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:6px;max-width:100%}
+        [data-folio-sent] button{border:1px solid ${v?.line||"currentColor"};background:${v?.soft||"transparent"};color:${v?.ink||"inherit"};font:inherit;font-size:${ui}px;min-height:44px;padding:6px 12px;max-width:min(100%,24em);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-radius:9px}
+        [data-folio-sent] button:hover{border-color:currentColor}
         /* Only fold the known Paseo row adjacent to our own footer. Leave plugin items in place. */
         ${chat} [data-testid="plugin-chat-footer-items"]:has(+ [data-testid="turn-footer"] [data-testid="assistant-fork-menu-trigger"]) [data-testid="folio-answer-actions"] :is([data-testid="folio-native-folded"],[data-testid="folio-native-open"]) {display:flex!important}
         ${chat} [data-testid="plugin-chat-footer-items"]:has([data-testid="folio-answer-actions"]):not(:has([data-testid="folio-native-open"])) + [data-testid="turn-footer"]:has([data-testid="assistant-fork-menu-trigger"]) {display:none!important}

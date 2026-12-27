@@ -1,4 +1,5 @@
-import {sentKey,readUpload} from "./shared/attachment";
+import {attachmentHistory} from "./server/attachment-history";
+import {sentKey,readUpload,uploadHistory} from "./shared/attachment";
 import {uploader,previewChunk} from "./server/upload";
 import {uploadRpc} from "./shared/upload";
 import {registerSections} from "./server/sections";
@@ -49,11 +50,17 @@ export default function contribute(server: PluginServerContext) {
   server.handle(runtimeRpc, async () => installed());
   const home=process.env.PASEO_HOME || join(homedir(), ".paseo");
   server.handle(uploadRpc,uploader(home));
-  server.handle(readUpload,async({workspace,agent,id,offset},{paseo})=>{
+  server.handle(uploadHistory,async({workspace,agent},{paseo})=>{
+    const a=(await paseo.agents.ref(agent).refresh())?.agent;
+    if(!a||a.workspaceId!==workspace||a.background)throw Error("Unavailable");
+    return attachmentHistory(home,agent);
+  });
+  server.handle(readUpload,async({workspace,agent,id,offset,seq},{paseo})=>{
     const handle=paseo.agents.ref(agent);
     const a=(await handle.refresh())?.agent;
     if(!a||a.workspaceId!==workspace||a.background)throw Error("Unavailable");
-    return previewChunk(home,handle.metadata?.[sentKey],id,offset);
+    const files=seq===undefined?handle.metadata?.[sentKey]:attachmentHistory(home,agent,seq)[0]?.files.filter(f=>f.id===id);
+    return previewChunk(home,files,id,offset);
   });
   const access = archive(home);
   registerReview(server,access);

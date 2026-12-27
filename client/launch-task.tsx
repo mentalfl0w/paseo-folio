@@ -1,5 +1,6 @@
 import {sentKey} from "../shared/attachment";
-import {AttachmentView,formatSize,Thumbnail} from "./attachment-view";
+import {cardWidth,fileKind,formatSize,groupFiles} from "./attachment-layout";
+import {AttachmentView,Thumbnail} from "./attachment-view";
 import {bindFiles} from "./file-events";
 import {workspaceLabel} from "./folder-order";
 import {documentTarget} from "./reader-target";
@@ -188,7 +189,7 @@ export function LaunchTask({
   const [refs,setRefs]=useState(()=>({key:filesKey,items:initialRefs??readFiles(filesKey)}));
   const selected=refs.key===filesKey?refs.items:readFiles(filesKey);
   const count=uploads.length+selected.length;
-  const group=count>(compact?2:4);
+  const group=groupFiles(count,compact);
   const showCards=!group||expanded;
   const pick=(value:React.SetStateAction<Hit[]>)=>{
     const items=typeof value==="function"?value(selected):value;
@@ -437,7 +438,7 @@ export function LaunchTask({
         {!!ref?.excerpt&&ref.location!=="文件名"&&<Text numberOfLines={2} style={muted}>{ref.excerpt}</Text>}
       </View>
     </View>;
-    return <View key={key} style={{maxWidth:"100%",width:compact?"100%":226,flexDirection:"row",alignItems:"center",backgroundColor:v.soft,borderRadius:9,borderWidth:1,borderColor:v.line,borderLeftWidth:3,borderLeftColor:v.muted}}>
+    return <View key={key} style={{maxWidth:"100%",width:compact?"100%":cardWidth(ui),flexDirection:"row",alignItems:"center",backgroundColor:v.soft,borderRadius:9,borderWidth:1,borderColor:v.line,borderLeftWidth:3,borderLeftColor:v.muted}}>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("预览 ","Preview ")+path} style={{flex:1}} onPress={()=>ref?preview(ref):inspect(index)}>{body}</Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("移除 ","Remove ")+path} disabled={busy||!!created}
         style={{minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center"}} onPress={remove}>
@@ -473,7 +474,7 @@ export function LaunchTask({
               <Text numberOfLines={2} style={{flexShrink:1,fontSize:ui,color:v.ink}}>{command}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={tr("移除命令","Remove command")} disabled={busy} onPress={()=>choose(undefined)} style={{minHeight:44,minWidth:44,alignItems:"center",justifyContent:"center"}}><Icon name="X" size={16} color={v.muted}/></Pressable>
             </View>}
-            {showCards&&uploads.map(({id,file},i)=>card(id,file.name,tr("本地文件","Local file")+" · "+formatSize(file.size),()=>keep(uploads.filter(u=>u.id!==id)),undefined,i))}
+            {showCards&&uploads.map(({id,file},i)=>card(id,file.name,(fileKind(file.name)??tr("文件","File"))+" · "+formatSize(file.size),()=>keep(uploads.filter(u=>u.id!==id)),undefined,i))}
             {showCards&&selected.map(r=>card(r.path,r.path,workspaceLabel(snapshot)+"/"+r.path.slice(0,r.path.lastIndexOf("/")+1),()=>pick(list=>list.filter(x=>x.path!==r.path)),r))}
           </ScrollView>
         )}
