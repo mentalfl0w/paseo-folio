@@ -1,5 +1,5 @@
 import type {HtmlFrameHandle} from "@getpaseo/plugin/client/ui";
-import {useRef,useState,useMemo} from "react";
+import {useRef,useState,useMemo,useEffect} from "react";
 import type {PluginFilePanelProps} from "@getpaseo/plugin/client";
 type Position={y:number;ratio:number;index:number;paragraph?:number;offset?:number};
 function parse(x:unknown):Position|undefined{
@@ -14,6 +14,12 @@ export function useReading({host,workspaceId,tab,file,theme}:Pick<PluginFilePane
  const initial=Math.max(100,Math.min(160,Math.round((theme.fontSize?.content??15)/15*10)*10));
  const [scale,setScale]=useState(initial);
  const factor=useRef(initial);
+ // Paseo keeps readers mounted while the user changes Appearance.
+ useEffect(()=>{
+   factor.current=initial;
+   setScale(initial);
+   frame.current?.postMessage({kind:"folio-zoom",scale:initial});
+ },[initial]);
  const base=useMemo(()=>{
   let start:Position|undefined;
   const local="folio.position.v1."+key;
@@ -35,10 +41,10 @@ export function useReading({host,workspaceId,tab,file,theme}:Pick<PluginFilePane
   restoreChat(){exit.current?.()},
   onExit(fn:()=>void){exit.current=fn;return ()=>{exit.current=undefined}},
   zoomBy(delta:number){
-   const next=delta?Math.max(60,Math.min(200,factor.current+delta)):100;
+   const next=delta?Math.max(60,Math.min(200,factor.current+delta)):initial;
    factor.current=next;setScale(next);frame.current?.postMessage({kind:"folio-zoom",scale:next});
   }
- }),[base,scale]);
+ }),[base,scale,initial]);
 }
 function bridge(start?:Position){
  return `<script>(()=>{

@@ -45,7 +45,7 @@ function Compare({workspace,theme,chain,open,compact,inline}:Props){
  return <View style={{gap:9,borderTopWidth:1,borderColor:v.line,paddingTop:8}}>
   <View style={row}>
    <Icon name="History" size={15} color={v.emphasis}/>
-   <Text style={{...muted,flexGrow:1}}>{tr("第","v")}{last+1} {tr("版 ·","·")}{label(current)}</Text>
+   <Text style={{...muted,flexGrow:1}}>{tr("第","v")}{last+1} {tr("版 ·","·")} {label(current)}</Text>
    {button(visible?tr("收起对比","Hide comparison"):tr("查看改动","View changes"),()=>visible?show(false):load(last-1),true,busy)}
   </View>
   {(!compact||visible)&&<View style={{gap:4}}>

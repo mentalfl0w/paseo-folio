@@ -1,3 +1,4 @@
+import {forget} from "./browse-state";
 import {wordAnchor,type WordAnchor} from "../shared/word-review";
 import {NativeReview} from "./native-review";
 import {addQuote,attachmentKey,draftId} from "./drafts";
@@ -17,7 +18,7 @@ import {citations} from "../shared/citations";
 import {parseSource} from "./provenance";
 import {useInlineReview} from "./inline-review";
 import {DocumentVersions} from "./version-panel";
-import {EditorModes,type Switch} from "./editor-modes";
+import {type Switch} from "./editor-modes";
 import {WordEditor} from "./word-editor";
 import { documentPath } from "./reply-files";
 import { usePendingReview, setPendingReview } from "./pending-review";
@@ -42,7 +43,7 @@ function encode(bytes: Uint8Array) {
   return btoa(raw);
 }
 const max = 5 * 1024 * 1024;
-export function DocumentPanel(props: PluginFilePanelProps & {snapshot?:boolean}) {
+export function DocumentPanel(props: PluginFilePanelProps & {initialReview?:boolean;originTab?:string;snapshot?:boolean}) {
   const [rev, refresh] = useState(0);
   const [protect,show]=useState(false);
   const [result, report] = useState("");
@@ -62,7 +63,7 @@ export function DocumentPanel(props: PluginFilePanelProps & {snapshot?:boolean})
   );
 }
 function Reader({
-  snapshot,backup,
+  initialReview,originTab,snapshot,backup,
   result,
   report,
   refresh,
@@ -75,7 +76,7 @@ function Reader({
   openScreen,
   layout,
 }: PluginFilePanelProps & {
-  snapshot?:boolean;backup:()=>void;
+  initialReview?:boolean;originTab?:string;snapshot?:boolean;backup:()=>void;
   result: string;
   report: (msg: string) => void;
   refresh: () => void;
@@ -109,10 +110,12 @@ function Reader({
   const tabs=useWorkspaceLayout(workspaceId,s=>s.tabs);
   const chats=useMemo(()=>chatTabs(api.get(),true),[api,tabs,panes]);
   const [target,to]=useState("");
-  const [origin,back]=useState("");
+  const [origin,back]=useState(originTab??"");
   const previous=chats.find(t=>t.tabId===origin);
   const [switching,switchChat]=useState(false);
-  const destination=chats.length===1?chats[0]:chats.find(t=>t.id===target);
+  const [choosing,pickChat]=useState(false);
+  const visible=chats.filter(t=>t.visible);
+  const destination=chats.length===1?chats[0]:chats.find(t=>t.id===target)??previous??(visible.length===1?visible[0]:undefined);
   const agentId=destination?.id;
   function returnToChat(){
     reading.restoreChat();
@@ -121,6 +124,7 @@ function Reader({
   const agent=useAgent(agentId??"");
   const composers=useComposers(agentId?{agentId}:{focused:true});
   const [width,measure]=useState(800);
+  const hideZoom=width<=Math.max(810,60*(theme.fontSize?.base??14));
   const tight=width<Math.max(620,540*(theme.fontSize?.base??14)/14);
   const [extra,options]=useState(false);
   const main = panes.filter((p) => p.kind === "main");
@@ -168,7 +172,7 @@ function Reader({
     if(!ready||!data)return;
     return listen(pendingKey,p=>{
       if(p.path!==relative)return;
-      back(p.originTab??"");switchChat(false);
+      back(p.originTab??"");to("");switchChat(false);
       choose("");expand(false);setMenu(false);report("");
       changed.current=!!p.stamp&&p.stamp!==String(file.modifiedAt);
       frame.current?.postMessage({kind:"folio-reveal",index:p.index,paragraph:p.paragraph,signature:p.signature});
@@ -182,7 +186,7 @@ function Reader({
       tell(tr("请重新选中正文中的文字。","Select text in the document again."));return;
     }
     const label=tr("摘录 · ","Excerpt · ")+file.name.replace(/\.docx$/i,"")+tr(" · 第"," · Paragraph ")+(mark.index+1)+tr("段 · "," · ")+crypto.randomUUID().slice(0,8);
-    const base=excerpt(quote,crypto.randomUUID(),location.origin+location.pathname);
+    const base=excerpt(revision?.text||quote,crypto.randomUUID(),location.origin+location.pathname);
     if(!base)return;
     const item={...base,identifier:label,text:tr("来源：《","Source: “")+file.name+tr("》第","”, paragraph")+(mark.index+1)+tr("段起\n","onward\n")+base.text};
     const composer=composers[0];
@@ -209,7 +213,7 @@ function Reader({
     reading.receive(m);
     if (!m || typeof m !== "object" || !("kind" in m)) return;
     if(m.kind==="folio-selection"&&"index" in m&&typeof m.index==="number"&&Number.isInteger(m.index)&&m.index>=0&&"paragraph" in m&&typeof m.paragraph==="string"&&m.paragraph.length<=50000&&"text" in m&&typeof m.text==="string"){
-      markSelection({index:m.index,paragraph:m.paragraph,text:m.text});options(false);to("");
+      markSelection({index:m.index,paragraph:m.paragraph,text:m.text});options(false);pickChat(false);
     }
     if(m.kind==="folio-revealed"&&"found" in m)report(m.found?(changed.current?tr("文件已变更，请复核所定位的原文。","The file changed. Verify the highlighted passage."):""):tr("原文已变化或有多处相同段落，无法准确定位。","The source changed or the paragraph is ambiguous."));
     if(m.kind==="source"&&"label" in m&&typeof m.label==="string"&&m.label.length<650){
@@ -229,6 +233,7 @@ function Reader({
       const r=("revision" in m?m.revision:null) as {text?:unknown;anchor?:unknown;pending?:unknown}|null;
       const parsed=wordAnchor.safeParse(r?.anchor);
       prepare(parsed.success&&typeof r?.text==="string"?{text:r.text,anchor:parsed.data,pending:r.pending===true}:undefined);
+      options(false);switchChat(false);setMenu(false);pickChat(false);
       choose(m.text.slice(0, 4000));
       tell("long" in m && m.long ? tr("仅保留前 4000 字","First 4,000 characters only") : "");
     }
@@ -283,11 +288,12 @@ function Reader({
     openEdit(mode==="review");openFree(mode==="free");choose("");setMenu(false);expand(false);
   };
   const review=useInlineReview({workspaceId,theme,file,host},html,bytes);
-  const [native,track]=useState<string|null>(null);
+  const [native,track]=useState<string|null>(initialReview?"":null);
   const selected=revision?.text??quote;
   const canTrack=layout.platform==="web"&&relative&&/\.docx$/.test(relative)&&!!html;
   if(native!==null&&bytes&&relative&&canTrack)return <NativeReview key={relative} {...{theme,host,workspaceId,tab,bytes,html}} source={relative} selection={native} anchor={revision?.anchor} pending={revision?.pending} exit={()=>track(null)}
-    open={path=>{api.open(documentTarget(path),{placement:{type:"focused"}});track(null);choose("")}}/>;
+    outputs={()=>{forget(host.id);openScreen({screenId:"home",params:{folder:workspaceId,section:"outputs",focusId:String(Date.now())}})}}
+    open={(path,review)=>{api.open({...documentTarget(path),params:{path,...review?{review:"word"}:{},...destination?{chat:destination.tabId}:{}}},{placement:{type:"focused"}});track(null);choose("")}}/>;
   if(review.panel)return review.panel;
   if ((edit || free || proposal) && bytes)
     return <WordEditor switchMode={proposal?undefined:switchMode} {...{file,theme,workspaceId,host,tab,navigation}} bytes={bytes} proposals={proposal||[]} free={free&&!proposal} key={proposal?JSON.stringify(proposal):free?"free":"manual"} exit={()=>{
@@ -323,18 +329,27 @@ function Reader({
             },
             expanded,
           )}
-        {canTrack&&action(tr("Word 修订","Word revisions"),()=>{track("");setMenu(false)})}
-        {layout.platform==="web"&&review.trigger}
+        {layout.platform==="web"&&bytes&&<>
+          {action(tr("编辑文档","Edit document"),()=>switchMode("free"))}
+          {action(tr("分段编辑","Edit paragraphs"),()=>switchMode("review"))}
+          {hideZoom&&<>
+          {action(tr("缩小","Zoom out"),()=>reading.zoomBy(-10))}
+          {action(tr("重置缩放","Reset zoom")+" · "+reading.scale+"%",()=>reading.zoomBy(0))}
+          {action(tr("放大","Zoom in"),()=>reading.zoomBy(10))}</>}
+        </>}
         {layout.compact
           ? action(tr("关闭预览","Close preview"), () => api.close(tab.id))
           : pane && (split || other)
             ? action(error ? tr("重试","Retry") : split ? tr("并排查看","Split view") : tr("合回同栏","Merge panes"), move)
             : null}
   </>;
-  return (
-    <Desk {...{file,host,workspaceId,tab,layout,theme,reading}}><View onLayout={e=>measure(e.nativeEvent.layout.width)} style={{ flex: 1, backgroundColor: c.surface0 }}>
-      <EditorModes theme={theme} mode="read" kind="word" switchMode={layout.platform==="web"&&bytes?switchMode:undefined}>
-        {!tight&&tools}
+  const toolbar=<View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:4}}>
+        {!!chats.length&&action(destination?tr("返回对话","Back to chat"):tr("切换对话","Switch chat"),()=>{
+          if(destination)returnToChat();
+          else{setMenu(true);switchChat(true)}
+        })}
+        {canTrack&&action(tr("Word 修订","Word revisions"),()=>{track("");setMenu(false)},true)}
+        {layout.platform==="web"&&review.trigger}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={tr("文档操作","Document actions")}
@@ -351,7 +366,9 @@ function Reader({
         >
           <Icon name="Ellipsis" size={19} color={c.foreground} />{tight&&<Text style={{color:c.foreground,fontSize:uiSize(theme,13)}}>{tr("工具","Tools")}</Text>}
         </Pressable>
-      </EditorModes>
+  </View>;
+  return (
+    <Desk {...{file,host,workspaceId,tab,layout,theme,reading,toolbar}}><View onLayout={e=>measure(e.nativeEvent.layout.width)} style={{ flex: 1, backgroundColor: c.surface0 }}>
       {relative&&layout.platform==="web"&&<ScrollView style={{maxHeight:320,flexGrow:0}}>
         <DocumentVersions inline={review.open} workspace={workspaceId} path={relative} {...{theme,host,navigation}} open={path=>{
          try{api.open(documentTarget(path),{placement:{type:"focused"}})}catch{report(tr("文件无法打开，请检查所在位置。","Check the file location."))}
@@ -371,10 +388,9 @@ function Reader({
             gap: 8,
           }}
         >
-          {tight&&tools}
-          {previous&&chats.length>1&&action(tr("返回对话","Back to chat"),()=>{reading.restoreChat();api.focus(previous.tabId)})}
-          {!!chats.length&&action(chats.length===1?tr("返回对话","Back to chat"):tr("切换对话","Switch chat"),()=>chats.length===1?returnToChat():switchChat(!switching))}
-          {switching&&<ScrollView style={{width:"100%",maxHeight:150}}>{chats.map(t=><Pressable key={t.tabId} accessibilityRole="button" onPress={()=>{switchChat(false);reading.restoreChat();api.focus(t.tabId)}} style={{padding:10,minHeight:44}}>
+          {tools}
+          {destination&&chats.length>1&&action(tr("切换对话","Switch chat"),()=>switchChat(!switching))}
+          {switching&&<ScrollView style={{width:"100%",maxHeight:150}}>{chats.map(t=><Pressable key={t.tabId} accessibilityRole="button" onPress={()=>{to(t.id);switchChat(false);setMenu(false);reading.restoreChat();api.focus(t.tabId)}} style={{padding:10,minHeight:44}}>
             <Text style={{fontSize:uiSize(theme,14),color:c.foreground}}>{t.title}</Text>
           </Pressable>)}</ScrollView>}
           {snapshot?action(tr("打开原件","Open original"),()=>api.open({panelId:"paseo/file",params:{path:relative??absolute}},{placement:{type:"focused"}})):layout.platform==="web"&&action(tr("文件保护","File history"),backup)}
@@ -448,7 +464,7 @@ function Reader({
               numberOfLines={2}
               style={{ color: c.foreground, fontSize:uiSize(theme,13), lineHeight:leading(theme,20) }}
             >
-              {quote}
+              {revision?.text||quote}
             </Text>
           )}
           <View
@@ -458,18 +474,21 @@ function Reader({
               flexWrap: "wrap",
             }}
           >
-            <Text style={{ flex: 1, color: c.foregroundMuted, fontSize:uiSize(theme,12) }}>
-              {notice || quote.length + tr(" 字符"," characters")}
-            </Text>
+            {(!tight||!!notice)&&<Text style={{flexGrow:1,minWidth:90,color:c.foregroundMuted,fontSize:uiSize(theme,12)}}>
+              {notice || (revision?.text||quote).length + tr(" 字符"," characters")}
+            </Text>}
             {canTrack&&!!selected&&selected.length<=1500&&!/[\r\n]/.test(selected)&&action(tr("修订选文","Revise selection"),()=>track(selected))}
-            {chats.length>1&&<View style={{width:"100%",gap:4}}>
+            {chats.length>1&&destination&&<Pressable accessibilityRole="button" accessibilityLabel={tr("更换引用对话","Change target chat")} onPress={()=>pickChat(!choosing)} style={{maxWidth:210,minHeight:44,flexDirection:"row",alignItems:"center",gap:5,paddingHorizontal:8}}>
+              <Text numberOfLines={1} style={{flexShrink:1,color:c.foregroundMuted,fontSize:uiSize(theme,13)}}>{destination.title}</Text><Icon name="ChevronDown" size={14} color={c.foregroundMuted}/>
+            </Pressable>}
+            {chats.length>1&&choosing&&<View style={{width:"100%",gap:4}}>
               <Text style={{color:c.foreground,fontSize:uiSize(theme,14)}}>{tr("选择对话","Choose chat")}</Text>
-              <ScrollView style={{maxHeight:120}}>{chats.map(t=><Pressable accessibilityRole="button" key={t.tabId} accessibilityState={{selected:t.id===agentId}} onPress={()=>to(t.id)} style={{minHeight:44,justifyContent:"center"}}>
+              <ScrollView style={{maxHeight:120}}>{chats.map(t=><Pressable accessibilityRole="button" key={t.tabId} accessibilityState={{selected:t.id===agentId}} onPress={()=>{to(t.id);pickChat(false)}} style={{minHeight:44,justifyContent:"center"}}>
                 <Text numberOfLines={2} style={{fontSize:uiSize(theme,14),color:c.foreground}}>{t.id===agentId?"✓ ":""}{t.title}</Text>
               </Pressable>)}</ScrollView>
             </View>}
             {layout.platform==="web"&&relative&&documentPath(relative)===relative&&chats.length
-              ?agentId?action(tr("引用追问","Ask about selection"),ask,true):null
+              ?action(tr("引用追问","Ask about selection"),agentId?ask:()=>pickChat(!choosing),true)
               :layout.platform==="web"&&relative&&directory&&mark&&mark.text===quote
               ?action(tr("引用追问","Ask about selection"),()=>{
                 if(!addQuote(attachmentKey(draftId(host.id,workspaceId),directory),{path:relative,location:"正文 "+(mark.index+1),excerpt:quote})){
@@ -489,8 +508,8 @@ function Reader({
               },
               true,
             )}
-            {tight&&action(extra?tr("收起","Collapse"):tr("更多操作","More actions"),()=>options(!extra))}
-            {(!tight||extra)&&<>
+            {action(extra?tr("收起","Collapse"):tr("更多操作","More actions"),()=>options(!extra))}
+            {extra&&<>
             {layout.platform === "web" &&
               relative &&
               documentPath(relative) === relative &&

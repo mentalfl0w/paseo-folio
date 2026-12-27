@@ -125,7 +125,7 @@ export default function contribute(client: PluginClientContext) {
   });
   const reader=client.addWorkspacePanel({
     id:"reader",title:tr("Folio 阅读","Folio reading"),icon:"FileText",locations:["workspace"],
-    params:readerSchema.object({path:readerSchema.string().min(1).max(1024),lineStart:readerSchema.number().int().positive().optional()}),
+    params:readerSchema.object({review:readerSchema.literal("word").optional(),chat:readerSchema.string().optional(),path:readerSchema.string().min(1).max(1024),lineStart:readerSchema.number().int().positive().optional()}),
     identity:({path})=>path,Component:ReaderPanel,
   });
   const panel = client.addFilePanel({

@@ -154,7 +154,7 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
     {button(filter?tr("显示全部","Show all"):tr("只看待处理","Pending only"),()=>{close();only(!filter)})}
    </Modal.Content>
   </Modal>}
-  {!show&&choices.some(path=>recent.has(path))&&<View style={bar}>
+  {!show&&!rows.length&&choices.some(path=>recent.has(path))&&<View style={bar}>
    <Text style={style}>{tr("从任务记录收录并保存对比版本","Track task outputs and save a comparison copy")}</Text>
    {choices.filter(path=>recent.has(path)&&path.toLowerCase().includes(term)).slice(0,3).map(path=>button(path,()=>collect(path),tr("收录 ","Track ")+path))}
   </View>}

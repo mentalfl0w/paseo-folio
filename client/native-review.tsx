@@ -1,3 +1,4 @@
+import {ApproveCopy} from "./approve-copy";
 import React,{useEffect,useRef,useState} from "react";
 import {View,Text,Pressable,ScrollView} from "react-native";
 import {useRpc,type PluginFilePanelProps} from "@getpaseo/plugin/client";
@@ -8,17 +9,18 @@ import {palette,uiSize,leading} from "./visual";
 import {Rewrite} from "./rewrite";
 
 type Props=Pick<PluginFilePanelProps,"theme"|"host"|"workspaceId"|"tab">&{
- anchor?:WordAnchor;pending?:boolean;source:string;bytes:Uint8Array;html:string;selection:string;exit:()=>void;open:(name:string)=>void;
+ anchor?:WordAnchor;pending?:boolean;source:string;bytes:Uint8Array;html:string;selection:string;exit:()=>void;open:(name:string,review?:boolean)=>void;outputs:()=>void;
 };
-export function NativeReview({anchor,pending,source,bytes,selection,html,theme,host,workspaceId:workspace,exit,open,tab}:Props){
+export function NativeReview({anchor,pending,source,bytes,selection,outputs,html,theme,host,workspaceId:workspace,exit,open,tab}:Props){
  const c=theme.colors,v=palette(c),frame=useRef<HtmlFrameHandle>(null);
  const list=useRpc(nativeList),resolve=useRpc(nativeSave),copy=useRpc(wordCopyRpc);
  const [sha256,hash]=useState(""),[rows,setRows]=useState<NativeEntry[]>(),[index,go]=useState(0);
  const [choices,set]=useState<(boolean|null)[]>([]),[replacement,edit]=useState(""),[ai,ask]=useState(false);
  const [name,rename]=useState(source.split("/").pop()!.replace(/\.docx$/i,selection?tr("-修订稿.docx","-tracked.docx"):tr("-审定稿.docx","-reviewed.docx")));
- const [error,fail]=useState(""),[busy,wait]=useState(false),[small,resize]=useState(false),[saved,done]=useState(""),[leaving,confirm]=useState(false);
+ const [error,fail]=useState(""),[busy,wait]=useState(false),[small,resize]=useState(false),[saved,done]=useState<{path:string;sha256:string}>(),[leaving,confirm]=useState(false);
  const [base,acceptBase]=useState(false);
  const current=rows?.[index],decided=choices.filter(d=>d!==null).length;
+ const complete=decided>0&&decided===choices.length;
  const dirty=!saved&&!!(replacement||decided);
  useEffect(()=>{tab.setModified(dirty);return ()=>tab.setModified(false)},[dirty,tab]);
  useEffect(()=>{
@@ -48,7 +50,7 @@ export function NativeReview({anchor,pending,source,bytes,selection,html,theme,h
    try{
      const input={source,sha256,name:name.trim(),workspace};
      const result=selection?await copy({...input,track:true,anchor,base,edits:[{before:selection,after:replacement}]}):await resolve({...input,choices});
-     done(result.path);
+     done(result);
    }catch{fail(tr("未保存。请核对文件名、原件版本和选文是否唯一。如覆盖已有插入，请先确认采用原修订。复杂域请在 Word 处理。","Could not save. Check the filename, original version and unique selection. Confirm overlapping insertions or review complex fields in Word."))}
    finally{wait(false)}
  }
@@ -65,7 +67,7 @@ export function NativeReview({anchor,pending,source,bytes,selection,html,theme,h
  return <View style={{flex:1,backgroundColor:c.surface0}} onLayout={e=>resize(e.nativeEvent.layout.width<Math.max(820,58*normal.fontSize))}>
   <View style={{...row,padding:10,borderBottomWidth:1,borderColor:v.line}}>
    {button(tr("返回文档","Back to document"),()=>dirty?confirm(true):exit())}
-   <Text accessibilityRole="header" style={{...normal,fontWeight:"600",flexGrow:1}}>{title}</Text>
+   <Text accessibilityRole="header" style={{...normal,fontWeight:"600",flexGrow:1}}>{title}{!small?"  ·  "+source.split("/").pop():""}</Text>
    {!saved&&current&&<View style={row}>
     {button(tr("上一处","Previous"),()=>go(index-1),false,!index)}
     <Text style={normal} accessibilityLiveRegion="polite">{index+1} / {rows?.length}</Text>
@@ -84,7 +86,16 @@ export function NativeReview({anchor,pending,source,bytes,selection,html,theme,h
     }}/>
    </View>
    <ScrollView style={{flexGrow:0,...small?{maxHeight:"44%",borderTopWidth:1}:{width:352,borderLeftWidth:1},borderColor:v.line}} contentContainerStyle={{padding:18,gap:14}}>
-    {saved?<><Text style={normal}>{tr("副本已保存，原件保留。","Copy saved. Original kept.")}</Text>{button(tr("打开副本","Open copy"),()=>open(saved),true)}</>:<>
+    {saved?<><Text accessibilityLiveRegion="polite" style={{...normal,fontWeight:"600"}}>{tr("已保存副本","Copy saved")}</Text>
+     <Text selectable style={normal}>{saved.path}</Text>
+     {selection||decided<choices.length?
+      button(selection?tr("审阅修订稿","Review draft"):tr("继续审阅副本","Resume review"),()=>{try{open(saved.path,true)}catch{fail(tr("请打开副本并选择 Word 修订。","Open the copy and choose Word revisions."))}},true):
+      <ApproveCopy workspace={workspace} theme={theme} {...saved} show={outputs}/>}
+     {button(tr("打开副本","Open copy"),()=>{
+       try{open(saved.path)}catch{fail(tr("副本已保存，请从文件列表打开。","Saved. Open the copy from Files."))}
+     })}
+     {!!error&&<Text accessibilityLiveRegion="polite" style={normal}>{error}</Text>}
+    </>:<>
      {selection?<><Text style={muted}>{tr("原文","Original")}</Text><Text selectable style={normal}>{selection}</Text>
       {anchor?.cell!==undefined&&<Text style={muted}>{tr("表格单元格","Table cell")}</Text>}
       {pending&&<Pressable accessibilityRole="checkbox" accessibilityState={{checked:base}} disabled={busy} onPress={()=>{fail("");acceptBase(!base)}} style={{minHeight:44,justifyContent:"center"}}>
@@ -104,8 +115,9 @@ export function NativeReview({anchor,pending,source,bytes,selection,html,theme,h
      </>:!error&&<Text style={normal}>{rows?tr("正文没有可显示的修订。","No revisions in the document body."):tr("正在读取…","Reading…")}</Text>}
      {!!(selection||current)&&<>
       {choices.length>1000&&<Text style={normal}>{tr("超过 1000 处修订，请在 Word 中合并。","More than 1,000 revisions. Merge in Word.")}</Text>}
+      <Text style={muted}>{tr("另存为","Save as")}</Text>
       <TextInput accessibilityLabel={tr("副本文件名","Copy name")} value={name} onChangeText={rename} maxLength={120} style={{...normal,padding:10,minHeight:44,borderRadius:8,borderWidth:1,borderColor:v.line}}/>
-      {button(selection?tr("保存修订稿","Save tracked copy"):tr("另存副本","Save a copy"),save,true,!sha256||!name.trim()||(selection?!wordEdit.safeParse({before:selection,after:replacement}).success:!decided||choices.length>1000))}
+      {button(selection?tr("保存修订稿","Save tracked copy"):complete?tr("保存合并稿","Save merged copy"):tr("保存审阅进度","Save partial copy"),save,true,!sha256||!name.trim()||(selection?!wordEdit.safeParse({before:selection,after:replacement}).success:!decided||choices.length>1000))}
      </>}
      {!!error&&<Text accessibilityLiveRegion="polite" style={normal}>{error}</Text>}
     </>}

@@ -1,3 +1,4 @@
+import {chatTabs} from "./passage";
 import {workspaceLabel} from "./folder-order";
 import {tr} from "./lang";
 import {documentTarget} from "./reader-target";
@@ -57,7 +58,10 @@ function Files({id,host,navigation,theme,small,term,lock,scoped}:Props&{id:strin
  const pins=saved.pins.map(resolve),groups=saved.groups.map(g=>({...g,items:g.items.map(resolve)}));
  const queue=reviewList(meta).map(resolve);
  function open(path:string){
-  try{layout.open(documentTarget(path),{placement:{type:"focused"}});navigation?.openWorkspace({workspaceId:id,serverId:host.id})}
+  try{
+   const visible=chatTabs(layout.get(),true).filter(t=>t.visible);
+   const target=documentTarget(path);
+   layout.open(visible.length===1&&path.endsWith(".docx")?{...target,params:{path,chat:visible[0].tabId}}:target,{placement:{type:"focused"}});navigation?.openWorkspace({workspaceId:id,serverId:host.id})}
   catch{say(tr("无法打开，请刷新资料库。","Cannot open. Refresh Library."))}
  }
  async function toggle(path:string){

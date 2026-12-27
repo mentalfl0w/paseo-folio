@@ -292,12 +292,12 @@ export function Results(props: Base & { folder?:string;term: string;find?:()=>vo
         {props.find&&<Pressable accessibilityRole="button" onPress={props.find} style={{backgroundColor:palette(props.theme.colors).accent,padding:11,borderRadius:9}}><Text style={{color:"#fff",fontWeight:"500"}}>{tr("在文件夹中查找","Search in folder")}</Text></Pressable>}
       </View>}
       {spaces.map((w) => (
-        <Group key={w.key} {...props} id={w.id} />
+        <Group key={w.key} {...props} id={w.id} scoped={!!props.folder} />
       ))}
     </View>
   );
 }
-function Group(props: Base & { id: string; term: string }) {
+function Group(props: Base & { id: string; term: string;scoped:boolean }) {
   const w = useWorkspace(props.id);
   const [wide,setWide]=useState(false);
   const layout=useWorkspaceLayout(props.id);
@@ -306,6 +306,7 @@ function Group(props: Base & { id: string; term: string }) {
   const [visit]=useState(()=>returning(props.host.id));
   const back=visit?.page===5&&visit.workspace===props.id&&visit.directory===w?.directory?visit:undefined;
   const [inline,arrange]=useState(false);
+  const [showRecords,revealRecords]=useState(!!back);
   const [byName,sortByName]=useState(back?.byName??false);
   const [history,showHistory]=useState(back?.history??false);
   const [selected,select] = useState<string[]>(back?.paths??[]);
@@ -337,8 +338,16 @@ function Group(props: Base & { id: string; term: string }) {
     if(draft) return;
     select(v=>v.includes(path)?v.filter(p=>p!==path):v.length<8?[...v,path]:v);
   }
+  const collapsible=props.scoped&&!props.term&&deliveries(w.metadata).length>0;
+  const openRecords=!collapsible||showRecords||!!paths.length||!!draft;
+  const toggleRecords=collapsible&&!paths.length&&!draft&&<Pressable accessibilityRole="button" accessibilityState={{expanded:openRecords}}
+    onPress={()=>revealRecords(!showRecords)} style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:46,paddingHorizontal:12}}>
+    <Icon name={openRecords?"ChevronDown":"ChevronRight"} color={v.muted} size={16}/>
+    <Text style={{fontSize:uiSize(props.theme,14),color:v.ink}}>{tr("任务记录与副本","Task files and copies")} · {shown.length}</Text>
+  </Pressable>;
+  if(!openRecords)return toggleRecords||null;
   return (
-    <View onLayout={e=>{setWide(e.nativeEvent.layout.width>540);arrange(e.nativeEvent.layout.width>=710)}} style={{marginBottom:16,borderRadius:14,borderWidth:1,borderColor:v.line,backgroundColor:c.surface0,overflow:"hidden"}}>
+    <>{toggleRecords}<View onLayout={e=>{setWide(e.nativeEvent.layout.width>540);arrange(e.nativeEvent.layout.width>=710)}} style={{marginBottom:16,borderRadius:14,borderWidth:1,borderColor:v.line,backgroundColor:c.surface0,overflow:"hidden"}}>
       <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:8,paddingVertical:7,paddingHorizontal:13,backgroundColor:v.canvas,borderBottomWidth:1,borderColor:v.line}}>
         <View style={{flexDirection:"row",gap:8,alignItems:"center"}}><Icon name="Folder" size={16} color={v.ink}/><Text style={{fontSize:uiSize(props.theme,14),fontWeight:"600",color:c.foreground}}>{name}</Text><Text style={{fontSize:uiSize(props.theme,12),color:c.foregroundMuted}}>{visible.length} {tr("份","files")}{hidden?" · "+hidden+tr(" 份历史版本"," past versions"):""}</Text></View>
         <View style={{flexDirection:"row",alignItems:"center",gap:10,flexWrap:"wrap"}}>
@@ -406,7 +415,7 @@ function Group(props: Base & { id: string; term: string }) {
           {heads.has(r.field)&&<VersionPanel theme={props.theme} workspace={w.id} chain={heads.get(r.field)!} open={open}/>}
         </View>}
       </View>)}
-    </View>
+    </View></>
   );
 }
 

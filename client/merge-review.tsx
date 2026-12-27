@@ -1,3 +1,4 @@
+import {ApproveCopy} from "./approve-copy";
 import {tr} from "./lang";
 import {uiSize,leading} from "./visual";
 import {bulkBlock,bulkChoices} from "./bulk-review";
@@ -94,7 +95,8 @@ export function MergeReview({html,workspace,theme,before,current,changes,open,cl
  if(saved)return <View style={{gap:9,padding:20}}>
    <Text selectable style={{color:v.emphasis,fontWeight:"600"}}>{tr("已生成 · ","Created · ")}{saved.path}</Text>
    <Text style={muted}>{saved.collected?tr("两份原文件均已保留。","Both originals kept."):tr("文件已保存，版本登记失败，请从文件夹打开。","Saved but version tracking failed. Open from folder.")}</Text>
-   <View style={row}>{button(tr("打开合并版","Open merged file"),()=>open(saved.path),true)}{button(tr("完成","Done"),close)}</View>
+   <ApproveCopy {...saved} {...{theme,workspace}}/>
+   <View style={row}>{button(tr("打开合并版","Open merged file"),()=>open(saved.path),false)}{button(tr("完成","Done"),close)}</View>
  </View>;
  const commands=word&&<View style={{...row,justifyContent:"center",paddingHorizontal:8,paddingVertical:7,borderBottomWidth:1,borderColor:v.line}}>
    {button(tr("上一处","Previous"),()=>{write(-1);go(page-1)},false,!page)}

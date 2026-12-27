@@ -11,12 +11,12 @@ import {adaptPane,spotlight} from "./desk-web";
 import {useDesk} from "./display";
 import type {useReading} from "./reading";
 type Mode="split"|"wide"|"focus";
-type Input=Pick<Props,"theme"|"workspaceId"|"host"|"tab"|"layout"|"file">&{children:React.ReactNode;reading:ReturnType<typeof useReading>};
+type Input=Pick<Props,"theme"|"workspaceId"|"host"|"tab"|"layout"|"file">&{toolbar?:React.ReactNode;children:React.ReactNode;reading:ReturnType<typeof useReading>};
 const transfer=new Map<string,Mode>();
 const key=(p:Input,id:string)=>JSON.stringify([p.host.id,p.workspaceId,id]);
 export function Desk(props:Input){
  const simple=useDesk();
- return simple&&props.layout.platform==="web"?<WebDesk {...props}/>:<>{props.children}</>;
+ return simple&&props.layout.platform==="web"?<WebDesk {...props}/>:<>{props.toolbar}{props.children}</>;
 }
 function WebDesk(p:Input){
  const {workspaceId,tab,theme,file,reading}=p,c=theme.colors,v=palette(c);
@@ -73,10 +73,12 @@ function WebDesk(p:Input){
     <Icon name={open?"ChevronUp":"ChevronDown"} color={c.foregroundMuted} size={15}/>
    </Pressable>
    {width>515&&<Text style={{fontSize:uiSize(theme,12),color:c.foregroundMuted}}>{file.extension==="ofd"?tr("只读 · 未验签","Read only · Signature unverified"):/^(wps|et|doc|xls|dps|ppt)$/.test(file.extension)?tr("只读","Read only"):""}</Text>}
-   {action(tr("缩小","Zoom out"),"Minus",()=>reading.zoomBy(-10))}
+   {p.toolbar}
+   {(!p.toolbar||width>Math.max(810,60*(theme.fontSize?.base??14)))&&<>{action(tr("缩小","Zoom out"),"Minus",()=>reading.zoomBy(-10))}
    <Pressable accessibilityRole="button" style={{minHeight:44,justifyContent:"center"}} accessibilityLabel={tr("重置缩放","Reset zoom")} onPress={()=>reading.zoomBy(0)}><Text style={{fontSize:uiSize(theme,13),color:v.ink,textAlign:"center",minWidth:54}}>{reading.scale}%</Text></Pressable>
    {action(tr("放大","Zoom in"),"Plus",()=>reading.zoomBy(10))}
    <View style={{height:17,width:1,backgroundColor:v.line,marginHorizontal:4}}/>
+   </>}
    {!focus&&canFold&&action(wide?tr("展开对话","Show chat"):tr("收起对话","Hide chat"),"MessageSquare",()=>setMode(wide?"split":"wide"),width>=660,wide)}
    {action(focus?tr("退出聚焦","Exit focus"):tr("聚焦阅读","Focus"),focus?"Minimize2":"Maximize2",()=>setMode(focus?"split":"focus"),width>=550,true)}
   </View>

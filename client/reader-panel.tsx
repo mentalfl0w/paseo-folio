@@ -7,7 +7,7 @@ import {useRpc,useWorkspace,useWorkspaceLayout,type PluginFile,type PluginWorksp
 import {inspectRpc,currentRpc} from "../shared/archive";
 import {DocumentPanel} from "./document";
 import {uiSize} from "./visual";
-type Props=PluginWorkspacePanelProps<{path:string;lineStart?:number}>;
+type Props=PluginWorkspacePanelProps<{path:string;lineStart?:number;review?:"word";chat?:string}>;
 
 // Folio previews are read-only. Editing the original remains in Paseo’s file panel.
 export function ReaderPanel(props:Props){
@@ -56,7 +56,7 @@ export function ReaderPanel(props:Props){
      }};
  },[key,info,current,inspect,layout,tab.id]);
  if(file&&textPath(path))return <TextReader key={key} {...props} file={file} path={path}/>;
- if(file)return <DocumentPanel {...props} file={file} snapshot/>;
+ if(file)return <DocumentPanel {...props} file={file} initialReview={props.params.review==="word"} originTab={props.params.chat} snapshot/>;
  const error=!isReadable(path)?tr("文档路径无效。","Invalid document path."):info?.key===key?info.error:undefined;
  return <View style={{padding:20,gap:10}}>
   <Text accessibilityLiveRegion="polite" style={{color:theme.colors.foreground,fontSize:uiSize(theme,16)}}>{error||tr("正在打开文档…","Opening document…")}</Text>
