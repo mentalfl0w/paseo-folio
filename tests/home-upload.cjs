@@ -6,7 +6,7 @@ const {buildSync}=require("esbuild");
 const m={exports:{}};
 const src=buildSync({stdin:{contents:'export * from "./server/upload";export * from "./shared/upload";export * from "./client/local-files"',resolveDir:process.cwd()},write:false,bundle:true,platform:"node",format:"cjs"}).outputFiles[0].text;
 new Function("module","require",src)(m,require);
-const {chunkSize,frame,uploader,remember,addLocal,localFiles,uploadLocal}=m.exports;
+const {previewChunk,chunkSize,frame,uploader,remember,addLocal,localFiles,uploadLocal}=m.exports;
 (async()=>{
  const home=await fs.mkdtemp(join(tmpdir(),"folio-upload-"));
  try{
@@ -24,6 +24,13 @@ const {chunkSize,frame,uploader,remember,addLocal,localFiles,uploadLocal}=m.expo
    const results=await uploadLocal(localFiles("a"),send,()=>{});
    assert.equal(results[0].type,"uploaded_file");
    assert.deepEqual(await fs.readFile(results[0].path),bytes);
+   const [first]=results;
+   const parts=await Promise.all([0,chunkSize].map(offset=>previewChunk(home,results,first.id,offset)));
+   assert.deepEqual(Buffer.concat(parts),bytes);
+   await assert.rejects(previewChunk(home,[],first.id,0));
+   await assert.rejects(previewChunk(home,[{...first,fileName:"../other"}],first.id,0));
+   await assert.rejects(previewChunk(home,[{...first,size:1}],first.id,0));
+   await assert.rejects(previewChunk(home,results,first.id,first.size));
    assert.equal(results[1].role,"image");
    assert.deepEqual(await uploadLocal(picked,()=>assert.fail("duplicate upload"),()=>{}),results);
    remember("a",[]);assert.deepEqual(localFiles("a"),[]);

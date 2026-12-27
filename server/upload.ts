@@ -1,6 +1,8 @@
+import {constants} from "node:fs";
+import {sentFiles,previewLimit} from "../shared/attachment";
 import {randomUUID} from "node:crypto";
-import {mkdir,open,rm,lstat} from "node:fs/promises";
-import {join} from "node:path";
+import {mkdir,open,rm,lstat,realpath} from "node:fs/promises";
+import {join,resolve} from "node:path";
 import {z} from "zod";
 import {chunkSize,fileLimit,type Stored} from "../shared/upload";
 
@@ -54,4 +56,23 @@ export function uploader(home:string){
      return {id};
    }catch(e){discard();throw e}
  };
+}
+
+
+// Resolve a stored receipt, never a caller-supplied filename or absolute path.
+export async function previewChunk(home:string,metadata:unknown,id:string,offset:number){
+ const file=sentFiles.parse(metadata).find(f=>f.id===id);
+ if(!file||file.size>previewLimit||!Number.isInteger(offset)||offset<0||offset>=file.size)throw Error("Unavailable");
+ const base=await realpath(home);
+ const path=resolve(base,"uploads",file.id,file.fileName);
+ if(await realpath(path)!==path)throw Error("Unavailable");
+ const input=await open(path,constants.O_RDONLY|(constants.O_NOFOLLOW||0)|(constants.O_NONBLOCK||0));
+ try{
+   const stat=await input.stat();
+   if(!stat.isFile()||stat.size!==file.size||stat.nlink!==1)throw Error("Changed");
+   const bytes=Buffer.alloc(Math.min(chunkSize,file.size-offset));
+   const read=await input.read(bytes,0,bytes.length,offset);
+   if(read.bytesRead!==bytes.length)throw Error("Incomplete");
+   return new Uint8Array(bytes);
+ }finally{await input.close()}
 }

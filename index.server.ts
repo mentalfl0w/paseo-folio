@@ -1,4 +1,5 @@
-import {uploader} from "./server/upload";
+import {sentKey,readUpload} from "./shared/attachment";
+import {uploader,previewChunk} from "./server/upload";
 import {uploadRpc} from "./shared/upload";
 import {registerSections} from "./server/sections";
 import {registerReview} from "./server/review";
@@ -48,6 +49,12 @@ export default function contribute(server: PluginServerContext) {
   server.handle(runtimeRpc, async () => installed());
   const home=process.env.PASEO_HOME || join(homedir(), ".paseo");
   server.handle(uploadRpc,uploader(home));
+  server.handle(readUpload,async({workspace,agent,id,offset},{paseo})=>{
+    const handle=paseo.agents.ref(agent);
+    const a=(await handle.refresh())?.agent;
+    if(!a||a.workspaceId!==workspace||a.background)throw Error("Unavailable");
+    return previewChunk(home,handle.metadata?.[sentKey],id,offset);
+  });
   const access = archive(home);
   registerReview(server,access);
   registerSections(server);

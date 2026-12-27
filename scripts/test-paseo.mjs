@@ -79,7 +79,26 @@ try {
   await label("添加附件").click();
   const [picker]=await Promise.all([page.waitForEvent("filechooser"),text("上传文件或图片").click()]);
   await picker.setFiles([{name:"Local.txt",mimeType:"text/plain",buffer:Buffer.from("local draft")}]);
+  await label("预览 Local.txt").click();
+  await text("local draft").waitFor();
+  await page.keyboard.press("Escape");
   await label("移除 Local.txt").click();
+  const zone=page.getByTestId("folio-drop-zone").last();
+  const transfer=await page.evaluateHandle(()=>{
+    const data=new DataTransfer();
+    for(let i=0;i<5;i++)data.items.add(new File(["Attachment "+i],"file"+i+".txt",{type:"text/plain"}));
+    return data;
+  });
+  for(const type of ["dragenter","dragover","drop"])await zone.dispatchEvent(type,{dataTransfer:transfer});
+  await transfer.dispose();
+  await text("5 个附件").click();
+  await label("预览 file0.txt").click();
+  await text("Attachment 0").waitFor();
+  await label("下一个附件").click();
+  await text("Attachment 1").waitFor();
+  await page.keyboard.press("Escape");
+  for(let i=0;i<5;i++)await label("移除 file"+i+".txt").click();
+  console.log("Verified drag, grouped previews, keyboard dismissal and removal before sending");
   assert.equal(await prompt.inputValue(),"草稿 Draft");
   await assert.rejects(stat(join(root,"uploads")),e=>e.code==="ENOENT");
   await label("添加附件").click();

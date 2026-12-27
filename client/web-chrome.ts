@@ -54,7 +54,9 @@ export function enhanceInput(anchor:HTMLElement,colors?:PluginHostProps["theme"]
         [data-folio-input]${withQuote} textarea[data-composer-input]{margin-top:8px!important}
         /* Native single-line trays clip the second line of a reference. */
         ${line},${line}>div${withQuote},[data-folio-input] [data-testid="composer-attachment-tray"]${withQuote}{height:auto!important;min-height:46px!important}
-        ${line}{overflow-x:auto!important;overscroll-behavior-x:contain}
+        ${line}{overflow-x:auto!important;overscroll-behavior:contain;max-height:min(26vh,164px)!important;overflow-y:auto!important}
+        ${line}>div${withQuote}{align-items:center!important;flex-wrap:wrap!important;row-gap:6px!important}
+        ${chat} [data-testid="user-message"] [data-testid="attachment-line"] button:has(svg.lucide-file-text){min-height:44px!important}
         ${quote}{height:auto!important;min-height:46px!important;max-width:100%!important;border-left:3px solid ${v?.muted||"currentColor"}!important;border-radius:9px!important;background:${v?.soft||"transparent"}!important}
         ${quote} button:first-child {height:auto!important;min-width:0!important;max-width:min(520px,64vw)!important;display:grid!important;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:2px;padding-block:7px!important}
         ${quote} button:first-child>div:first-child{grid-row:1/3}

@@ -1,3 +1,6 @@
+import {AttachmentView,type Attachment} from "./attachment-view";
+import {sentFiles,sentKey} from "../shared/attachment";
+import {chatAttachments} from "./chat-attachments";
 import {fileItem} from "./file-item";
 import {attachMenu,shortcuts,type Shortcut} from "./attachment-menu";
 import {workspaceLabel} from "./folder-order";
@@ -208,6 +211,12 @@ export function OfficeInput(props:PluginComposerPillItemProps){
   const web=props.layout.platform==="web";
   const list=useRpc(catalogRpc);
   const [warning,warn]=useState("");
+  const [preview,inspect]=useState<{items:Attachment[];index:number}>();
+  const received=sentFiles.safeParse(agent?.metadata[sentKey]).data??[];
+  useEffect(()=>{
+    inspect(undefined);
+    if(active&&web)return chatAttachments(anchor.current as unknown as HTMLElement,(items,index)=>inspect({items,index}));
+  },[scope,web,active]);
   const resolver=React.useCallback(async(p:Passage)=>{
    try{const path=resolvePath(await list({workspace:props.workspaceId}),p);warn("");return path}
    catch{warn(tr("无法确认原文件","Source unverified"));throw Error("missing")}
@@ -245,6 +254,9 @@ export function OfficeInput(props:PluginComposerPillItemProps){
   },[scope,web,active,props.layout.compact,props.theme.colors,props.theme.fontSize?.base]);
   const close=()=>open(undefined);
   return <View ref={anchor} collapsable={false} testID={large?"folio-composer-large":"folio-composer"} style={{flexDirection:"row",alignItems:"center",gap:6}}>
+    {preview&&<AttachmentView theme={props.theme} {...preview} close={()=>inspect(undefined)}/>}
+    {active&&!!received.length&&<ComposerPill icon="Paperclip" label={tr("已发送附件","Sent files")+" · "+received.length}
+      onPress={()=>inspect({items:received.map(f=>({...f,workspace:props.workspaceId,agent:props.agentId})),index:0})}/>}
     {!!warning&&<Text accessibilityLiveRegion="polite" style={{fontSize:uiSize(props.theme,14),color:props.theme.colors.foreground}}>{warning}</Text>}
     {merged?<View style={{display:"none"}}>{shortcuts.map(item=><View key={item.id} testID={"folio-icon-"+item.id}><Icon name={item.icon} size={props.theme.fontSize?.base??14} color={props.theme.colors.foregroundMuted}/></View>)}</View>:
     <ComposerPill icon="SlidersHorizontal" label={tr("办公工具","Office tools")} onPress={()=>props.openPopover(function Panel(pop){

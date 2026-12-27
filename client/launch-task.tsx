@@ -1,3 +1,6 @@
+import {sentKey} from "../shared/attachment";
+import {AttachmentView,formatSize,Thumbnail} from "./attachment-view";
+import {bindFiles} from "./file-events";
 import {workspaceLabel} from "./folder-order";
 import {documentTarget} from "./reader-target";
 import {useCatalog} from "./use-catalog";
@@ -157,18 +160,36 @@ export function LaunchTask({
   function keep(items:LocalFile[]){
     remember(localKey,items);update({key:localKey,items});
   }
+  const [view,inspect]=useState<number>();
+  const [drag,highlight]=useState(false);
+  const [expanded,expand]=useState(false);
+  const zone=useRef<View>(null);
+  function addFiles(files:File[]){
+    if(!localKey||busy||created||lock.current)return;
+    try{
+      if(!files.length)throw Error(tr("请选择文件，不能拖入文件夹。","Choose files, not folders."));
+      keep(addLocal(localFiles(localKey),files));fail("");
+    }catch(e){fail((e as Error).message)}
+  }
+  useEffect(()=>{inspect(undefined);highlight(false);expand(false)},[localKey]);
+  useEffect(()=>{
+    if(!localKey||!zone.current||typeof document==="undefined"||busy||created||menu||view!==undefined)return;
+    return bindFiles(zone.current as unknown as HTMLElement,addFiles,highlight);
+  },[localKey,busy,created,menu,view]);
   function attach(){
     if(!localKey)return show("workspace");
     const picker=document.createElement("input");
     picker.type="file";picker.multiple=true;
     picker.onchange=()=>{
-      try{keep(addLocal(uploads,Array.from(picker.files??[])));fail("")}
-      catch(e){fail((e as Error).message)}
+      if(picker.files?.length)addFiles(Array.from(picker.files));
     };
     show("");picker.click();
   }
   const [refs,setRefs]=useState(()=>({key:filesKey,items:initialRefs??readFiles(filesKey)}));
   const selected=refs.key===filesKey?refs.items:readFiles(filesKey);
+  const count=uploads.length+selected.length;
+  const group=count>(compact?2:4);
+  const showCards=!group||expanded;
   const pick=(value:React.SetStateAction<Hit[]>)=>{
     const items=typeof value==="function"?value(selected):value;
     saveFiles(filesKey,items);
@@ -348,7 +369,10 @@ export function LaunchTask({
       const agent = await handle.agents.create({
         config,
         prompt,...(attachments.length?{attachments}:{}),
-        ...(office ? { metadata: { "folio.office": true, "folio.route":route, "folio.guide":legacy?0:1 } } : {}),
+        ...(office||attachments.length?{metadata:{
+          ...(office?{"folio.office":true,"folio.route":route,"folio.guide":legacy?0:1}:{}),
+          ...(attachments.length?{[sentKey]:attachments.map(({id,fileName,size})=>({id,fileName,size}))}:{}),
+        }}:{}),
         idempotencyKey: attempt.current.key,
         title: conversationTitle(text||command,planDraft)||undefined,
       });
@@ -403,17 +427,18 @@ export function LaunchTask({
       <Icon name="ChevronRight" size={ui} color={v.muted}/>
     </Pressable>
   }
-  function card(key:string,path:string,detail:string,remove:()=>void,ref?:Hit){
+  function card(key:string,path:string,detail:string,remove:()=>void,ref?:Hit,index?:number){
+    const local=index!==undefined?uploads[index].file:undefined;
     const body=<View style={{paddingVertical:6,minHeight:50,flexDirection:"row",gap:8,alignItems:"center",paddingLeft:10,flexShrink:1}}>
-      <Icon name={ref?"Quote":"FileText"} size={ui+2} color={v.muted}/>
+      {local&&local.size<=8*1024*1024&&/^image\/(png|jpeg|gif|bmp|webp)$/.test(local.type)?<Thumbnail file={local}/>:<Icon name={ref?"Quote":"FileText"} size={ui+2} color={v.muted}/>}
       <View style={{flexShrink:1}}>
-        <Text numberOfLines={1} ellipsizeMode="middle" style={{color:v.ink,fontSize:ui}}>{path.split("/").pop()}</Text>
+        <Text numberOfLines={1} ellipsizeMode="middle" style={{color:v.ink,fontSize:ui,lineHeight:Math.ceil(ui*1.35)}}>{path.split("/").pop()}</Text>
         <Text numberOfLines={1} ellipsizeMode="middle" style={muted}>{detail}</Text>
         {!!ref?.excerpt&&ref.location!=="文件名"&&<Text numberOfLines={2} style={muted}>{ref.excerpt}</Text>}
       </View>
     </View>;
-    return <View key={key} style={{maxWidth:"100%",flexDirection:"row",alignItems:"center",backgroundColor:v.soft,borderRadius:9,borderWidth:1,borderColor:v.line,borderLeftWidth:3,borderLeftColor:v.muted}}>
-      {ref?<Pressable accessibilityRole="button" accessibilityLabel={tr("预览 ","Preview ")+path} style={{flexShrink:1}} onPress={()=>preview(ref)}>{body}</Pressable>:body}
+    return <View key={key} style={{maxWidth:"100%",width:compact?"100%":226,flexDirection:"row",alignItems:"center",backgroundColor:v.soft,borderRadius:9,borderWidth:1,borderColor:v.line,borderLeftWidth:3,borderLeftColor:v.muted}}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr("预览 ","Preview ")+path} style={{flex:1}} onPress={()=>ref?preview(ref):inspect(index)}>{body}</Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={tr("移除 ","Remove ")+path} disabled={busy||!!created}
         style={{minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center"}} onPress={remove}>
         <Icon name="X" size={16} color={v.muted}/>
@@ -422,10 +447,11 @@ export function LaunchTask({
   }
   return (
     <View style={{ marginTop:banner?4:0,marginBottom: banner?14:36, gap: 10 }}>
-      <View
+      {view!==undefined&&uploads[view]&&<AttachmentView items={uploads.map(u=>u.file)} index={view} theme={theme} close={()=>inspect(undefined)}/>}
+      <View ref={zone} collapsable={false} testID="folio-drop-zone"
         style={{
           borderWidth: 1,
-          borderColor: focused?c.foregroundMuted:v.line,
+          borderColor: drag?v.ink:focused?c.foregroundMuted:v.line,
           borderRadius: 15,
 
           backgroundColor: c.surface1,
@@ -433,16 +459,23 @@ export function LaunchTask({
           gap: 7,
         }}
       >
-        {!!(command||selected.length||uploads.length) && (
-          <View style={{flexDirection:"row",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+        {drag&&<Text accessibilityLiveRegion="polite" style={{fontSize:ui,color:v.ink,padding:10,backgroundColor:v.soft}}>{tr("松开添加附件","Drop to attach")}</Text>}
+        {group&&<Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>expand(!expanded)}
+          style={{alignSelf:"flex-start",flexDirection:"row",gap:8,paddingHorizontal:10,alignItems:"center",minHeight:44,borderRadius:10,backgroundColor:v.soft}}>
+          <Icon name="Paperclip" size={ui+1} color={v.muted}/>
+          <Text style={{fontSize:ui,color:v.ink}}>{count+tr(" 个附件"," attachments")}</Text>
+          <Icon name={expanded?"ChevronUp":"ChevronDown"} size={ui} color={v.muted}/>
+        </Pressable>}
+        {!!(command||(showCards&&count)) && (
+          <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{maxHeight:2*Math.max(52,14+Math.ceil(ui*1.35)+leading(theme,19))+8}} contentContainerStyle={{flexDirection:"row",alignItems:"center",gap:8,flexWrap:"wrap"}}>
             {!!command&&<View style={{maxWidth:"100%",flexDirection:"row",alignItems:"center",backgroundColor:v.soft,borderRadius:9,paddingLeft:10,gap:8}}>
               <Icon name="Sparkles" size={ui+2} color={v.emphasis}/>
               <Text numberOfLines={2} style={{flexShrink:1,fontSize:ui,color:v.ink}}>{command}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={tr("移除命令","Remove command")} disabled={busy} onPress={()=>choose(undefined)} style={{minHeight:44,minWidth:44,alignItems:"center",justifyContent:"center"}}><Icon name="X" size={16} color={v.muted}/></Pressable>
             </View>}
-            {uploads.map(({id,file})=>card(id,file.name,tr("本地文件","Local file")+" · "+(file.size>=1048576?(file.size/1048576).toFixed(1)+" MB":Math.ceil(file.size/1024)+" KB"),()=>keep(uploads.filter(u=>u.id!==id))))}
-            {selected.map(r=>card(r.path,r.path,workspaceLabel(snapshot)+"/"+r.path.slice(0,r.path.lastIndexOf("/")+1),()=>pick(list=>list.filter(x=>x.path!==r.path)),r))}
-          </View>
+            {showCards&&uploads.map(({id,file},i)=>card(id,file.name,tr("本地文件","Local file")+" · "+formatSize(file.size),()=>keep(uploads.filter(u=>u.id!==id)),undefined,i))}
+            {showCards&&selected.map(r=>card(r.path,r.path,workspaceLabel(snapshot)+"/"+r.path.slice(0,r.path.lastIndexOf("/")+1),()=>pick(list=>list.filter(x=>x.path!==r.path)),r))}
+          </ScrollView>
         )}
         <TextInput
           ref={input} accessibilityLabel={tr("办公任务","Task prompt")}
