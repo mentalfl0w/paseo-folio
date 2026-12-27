@@ -10,17 +10,22 @@ import {readablePath} from "../shared/work-read";
 import {catalogRpc} from "../shared/catalog";
 import type {Hit} from "../shared/search";
 import {documentTarget} from "./reader-target";
-import {reveal} from "./passage";
+import {reveal,chatTabs} from "./passage";
 import {Deliveries} from "./deliveries";
 import {records} from "./result-records";
 import {LaunchTask} from "./launch-task";
 type Props=Pick<PluginScreenProps,"theme"|"host"|"navigation">&{folder:string;term?:string;focus:(active:boolean)=>void};
 const row={flexDirection:"row" as const,alignItems:"center" as const,flexWrap:"wrap" as const,gap:8};
 function Session({folder,host,navigation,theme,id}:Props&{id:string}){
- const agent=useAgent(id);
+ const agent=useAgent(id),layout=useWorkspaceLayout(folder);
+ useWorkspaceLayout(folder,s=>s.tabs);
+ const tab=chatTabs(layout.get(),true).find(t=>t.id===id);
+ if(tab&&(!agent||agent.status==="closed"))return <Pressable accessibilityRole="button" onPress={()=>{layout.focus(tab.tabId);navigation?.openWorkspace({workspaceId:folder,serverId:host.id})}} style={{minHeight:44,justifyContent:"center"}}>
+  <Text numberOfLines={1} style={{fontSize:uiSize(theme,15),color:palette(theme.colors).emphasis}}>{tr("恢复对话","Restore chat")}　{tab.title}</Text>
+ </Pressable>;
  if(!agent||agent.workspaceId!==folder||agent.hostId!==host.id||agent.status==="closed")return null;
  return <Pressable accessibilityRole="button" onPress={()=>navigation?.openAgent({agentId:id,serverId:host.id})} style={{minHeight:44,justifyContent:"center"}}>
-  <Text style={{fontSize:uiSize(theme,15),color:palette(theme.colors).emphasis}}>{tr("返回对话","Open chat")}　{agent.title||id}</Text>
+  <Text numberOfLines={1} style={{fontSize:uiSize(theme,15),color:palette(theme.colors).emphasis}}>{tr("返回对话","Open chat")}　{agent.title||id}</Text>
  </Pressable>
 }
 export function Planner(props:Props){
@@ -37,6 +42,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
  const [recovery,recover]=useState(()=>readLocal(scope));
  const [p,set]=useState<Plan|undefined>(()=>selectedPlan(recovery?.id??null,rows)&&recovery?.updated===rows.find(x=>x.id===recovery?.id)?.updated?recovery:undefined);
  React.useEffect(()=>{props.focus(!!p);return ()=>props.focus(false)},[!!p,props.focus]);
+ const [editing,configure]=useState(!!p);
  const [step,typeStep]=useState(""),[msg,say]=useState(""),[query,search]=useState(""),[all,expand]=useState(false);
  const [files,show]=useState<string[]>(),[book,browse]=useState<(Sections&{path:string})>();
  const [excerpt,showExcerpt]=useState(false);
@@ -56,7 +62,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
   set(next);stage(undefined);recover(next);say("");
   try{localStorage.setItem(scope,JSON.stringify(next))}catch{say(tr("无法暂存，请手动保存。","Draft storage unavailable. Save manually."))}
  }
- function enter(next:Plan){reset();set(next)}
+ function enter(next:Plan){reset();configure(!next.updated||next.id===recovery?.id);set(next)}
  function close(){reset();set(undefined)}
  async function perform(fn:()=>Promise<void>){
   if(lock.current)return;
@@ -87,7 +93,11 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
   browse({...data,path});search("");show(undefined);
  })}
  async function open(m:Material){
-  const data=await read({workspace:folder,...m});
+  const data=await read({workspace:folder,...m}).catch(()=>undefined);
+  if(!data){
+   say(m.path+tr(" 已变化或不可用。请编辑任务并重新选择材料。"," changed or is unavailable. Edit the task to reselect the file."));
+   return;
+  }
   const tab=layout.open(documentTarget(m.path),{placement:{type:"focused"}});
   if(data.signature&&/\.docx$/i.test(m.path))reveal(JSON.stringify([host.id,folder,tab.tabId]),{path:m.path,index:-1,signature:data.signature,label:"",paragraph:""});
   navigation?.openWorkspace({workspaceId:folder,serverId:host.id});
@@ -103,12 +113,13 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
    }catch{say(m.path+tr(" 已变化或不可用，请重新选择。"," changed or is unavailable. Select it again."));return}
   }
   const saved=await save({...current,state:"in_progress"});
-  if(saved)stage({text,refs});
+  if(saved){configure(true);stage({text,refs})}
  }
  const related=new Set(p?.materials.map(m=>m.path));
  if(p)for(const r of records(w?.metadata??{}))if(r.origin==="writes"&&p.agents.includes(r.agent))related.add(r.path);
  const active=rows.filter(r=>r.state!=="done");
  const visible=props.term?rows.filter(r=>[r.title,r.note,...r.steps.map(s=>s.title),...r.materials.map(m=>m.path)].some(t=>t?.toLocaleLowerCase().includes(props.term!))):all?rows:active.slice(0,props.term===undefined?3:rows.length);
+ const nextStep=p?.steps.findIndex(x=>!x.done);
  const remaining=p?.steps.filter(s=>!s.done).length;
  const done=!!p&&(p.state==="done"||p.steps.length>0&&!remaining);
  const dirty=!!p&&recovery?.id===p.id;
@@ -139,6 +150,37 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
     <Icon name="ChevronRight" size={18} color={v.emphasis}/>
   </Pressable>)}
   {p&&<View style={{...v.panel,gap:16,padding:18}}>
+   {!editing&&!draft?<View style={{gap:18}}>
+    <View style={{...row,justifyContent:"space-between"}}>
+     <Text style={{...normal,flexGrow:1,flexShrink:1,fontWeight:"600",fontSize:uiSize(theme,20),lineHeight:leading(theme,28)}}>{p.title}</Text>
+     {action(tr("编辑任务","Edit task"),()=>configure(true))}
+    </View>
+    <View style={row}>
+     <Text style={{...muted,flexGrow:1}}>{status(p.state)}{p.steps.length?" · "+progress(p):""}</Text>
+     {dirty&&action(tr("保存任务","Save task"),()=>void perform(async()=>{await save(p)}),true)}
+     {!done&&action(tr("继续到新对话","Continue in new chat"),()=>void perform(()=>prepare(p)),!dirty)}
+     {p.state!=="done"&&!remaining&&action(tr("完成任务","Mark done"),()=>void perform(async()=>{await save({...p,state:"done"})}))}
+    </View>
+    {!!p.steps.length&&<View style={{gap:4}}>
+     <Text style={{...muted,marginBottom:6}}>{tr("任务步骤","Steps")}</Text>
+     {p.steps.map((s,i)=><Pressable key={i} accessibilityRole="checkbox" accessibilityState={{checked:s.done}} accessibilityLabel={s.title}
+      disabled={busy} onPress={()=>edit({...p,state:"in_progress",steps:p.steps.map((r,n)=>i===n?{...r,done:!r.done}:r)})}
+      style={{...row,padding:10,minHeight:44,borderRadius:8,backgroundColor:i===nextStep?v.soft:"transparent"}}>
+      <Icon name={s.done?"Check":"Circle"} size={17} color={v.emphasis}/>
+      <Text style={{...normal,flex:1,color:s.done?v.muted:v.ink,textDecorationLine:s.done?"line-through":"none"}}>{s.title}</Text>
+      {i===nextStep&&<Text style={muted}>{tr("下一步","Next")}</Text>}
+     </Pressable>)}
+    </View>}
+    {!!p.note&&<Text selectable style={normal}>{p.note}</Text>}
+    {!!p.materials.length&&<View style={{gap:6}}>
+     <Text style={muted}>{tr("任务材料","Materials")}</Text>
+     {p.materials.map(m=><Pressable key={m.path} accessibilityRole="button" accessibilityLabel={tr("打开 ","Open ")+m.path} onPress={()=>void perform(()=>open(m))} style={{...row,minHeight:42}}>
+      <Icon name="FileText" size={17} color={v.emphasis}/><Text style={{...normal,flex:1}}>{m.path}</Text><Icon name="ChevronRight" size={16} color={v.muted}/>
+     </Pressable>)}
+    </View>}
+    {p.agents.map(id=><Session key={id} id={id} {...props}/>)}
+    {!!related.size&&!dirty&&<Deliveries {...{folder,theme,host,navigation,related}} term=""/>}
+   </View>:<>
    <TextInput style={box} accessibilityLabel={tr("任务名称","Task name")} placeholder={tr("任务名称","Task name")} placeholderTextColor={c.foregroundMuted} value={p.title} editable={!busy&&!draft} maxLength={120} onChangeText={title=>edit({...p,title})}/>
    <View style={row}><Text style={muted}>{status(p.state)} · {progress(p)}</Text>{dirty&&<Text style={muted}>{tr("本机草稿","Local draft")}</Text>}</View>
    {!draft&&<>
@@ -177,14 +219,13 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
     </>}
     <Text style={muted}>{tr("保存到当前工作区。新对话只带任务名称、首个未完成步骤、备注及所选材料。","Saved in this workspace. A new chat gets the title, first open step, notes and selected materials only.")}</Text>
     <View style={row}>
-     {action(tr("保存任务","Save task"),()=>void perform(async()=>{if(await save(p))close()}),true,undefined,!p.title.trim())}
+     {action(tr("保存任务","Save task"),()=>void perform(async()=>{if(await save(p)){if(p.updated)configure(false);else close()}}),true,undefined,!p.title.trim())}
      {!done&&action(tr("继续到新对话","Continue in new chat"),()=>void perform(()=>prepare(p)),false,undefined,!p.title.trim())}
      {p.state!=="done"&&action(p.state==="on_hold"?tr("恢复任务","Resume task"):tr("暂停任务","Pause task"),()=>edit({...p,state:p.state==="on_hold"?"in_progress":"on_hold"}))}
      {action(p.state==="done"?tr("重新打开","Reopen"):tr("完成任务","Mark done"),()=>edit({...p,state:p.state==="done"?"in_progress":"done"}),false,undefined,p.state!=="done"&&!!remaining)}
      {msg&&dirty&&action(tr("另存任务","Save as new"),()=>edit({...p,id:crypto.randomUUID(),updated:0}))}
     </View>
-    {!!related.size&&!dirty&&<Deliveries {...{folder,theme,host,navigation,related}} term=""/>}
-    {p.agents.map(id=><Session key={id} id={id} {...props}/>)}
+   </>}
    </>}
    {draft&&<>
     <Text style={normal}>{tr("发送前预览","Review before sending")}</Text>

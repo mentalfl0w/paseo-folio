@@ -297,7 +297,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
         {!writing&&<>
         {filter===4&&<ContinueScene folder={scoped} {...{host,theme,navigation}}/>}
         <View style={{
-          flexDirection:small?"column":"row", alignItems:small?"stretch":"center", gap:10,
+          display:filter===10&&detail?"none":"flex",flexDirection:small?"column":"row", alignItems:small?"stretch":"center", gap:10,
           justifyContent:"space-between", marginBottom:14,
         }}>
           <View style={{flexDirection:"row", gap:4, alignItems:"center", flexWrap:"wrap"}}>

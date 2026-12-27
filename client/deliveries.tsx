@@ -26,6 +26,7 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
  const [checks,set]=useState(new Map<string,Report>());
  const [preview,view]=useState<{path:string;file:Report}>();
  const [draft,start]=useState<{path:string;version:string;text:string;dir:string}>();
+ const [removal,confirmRemoval]=useState("");
  const [limit,more]=useState(5),[filter,only]=useState(false);
  const lock=useRef(false),live=useRef(true),generation=useRef(0);
  const latest=useRef(checks);latest.current=checks;
@@ -128,9 +129,11 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
   return file?.status==="ready"&&r.review?.version===file.version&&r.review?.decision==="approved"?1:0;
  };
  const shown=rows.filter(r=>r.current.toLowerCase().includes(term)&&(!filter||!priority(r))).sort((a,b)=>priority(a)-priority(b));
- return <View style={{...v.panel,gap:15,marginBottom:20,padding:16}}>
+ return <View style={{...v.panel,gap:18,marginBottom:20,padding:related?0:18,borderWidth:related?0:1}}>
   <View style={bar}>
    <Text style={{...style,fontSize:uiSize(theme,18),color:v.ink,fontWeight:"600"}}>{tr("成果审阅","Review deliverables")} · {rows.length}</Text>
+  </View>
+  <View style={bar}>
    {button(show?tr("收起文件","Hide files"):tr("收录文件","Track file"),()=>{if(!show)reload();toggle(!show);say("")})}
    {!!rows.length&&button(tr("核对文件","Check files"),check)}
    {!!rows.length&&button(filter?tr("显示全部","Show all"):tr("只看待处理","Pending only"),()=>only(!filter))}
@@ -151,21 +154,26 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
   {filter&&!shown.length&&<Text style={style}>{tr("没有匹配的待处理文件","No pending files")}</Text>}
   {shown.map(r=>{
    const path=r.current,file=checks.get(path),p=preview?.path===path?preview.file:null;
-   return <View key={r.path} style={{gap:10,paddingVertical:14,borderTopWidth:1,borderColor:v.line}}>
-    <Text style={{...style,fontWeight:"600"}}>{path}</Text>
+   return <View key={r.path} style={{gap:15,paddingVertical:20,borderTopWidth:1,borderColor:v.line}}>
+    <Text selectable style={{...style,fontSize:uiSize(theme,17),fontWeight:"600"}}>{path}</Text>
     <Text accessibilityLiveRegion="polite" style={{...style,color:priority(r)?v.emphasis:c.foreground}}>{reviewLabel(file,r.review)}{r.review?" · "+new Date(r.review.at).toLocaleString(tr("zh-CN","en-US")):""}</Text>
     <View style={bar}>
-     {button(p?tr("收起对比","Hide comparison"):tr("对比与审阅","Compare and review"),()=>p?view(undefined):inspect(r,"preview"),p?tr("收起对比","Hide comparison"):tr("审阅 ","Review ")+path,true)}
+     {button(p?tr("收起对比","Hide comparison"):tr("对比与审阅","Compare and review"),()=>{confirmRemoval("");p?view(undefined):inspect(r,"preview")},p?tr("收起对比","Hide comparison"):tr("审阅 ","Review ")+path,!p&&!priority(r))}
      {file?.status==="ready"&&button(tr("打开原件","Open original"),()=>open(path),tr("打开成果 ","Open output ")+path)}
      {file?.version&&file.status==="ready"&&button(tr("继续处理","Continue"),()=>{
        if(draft){say(tr("请先关闭当前草稿。","Close the current draft first."));return}
        start({path,dir:space.directory!,version:file.version!,text:tr("请先检查所选文件，保留原件，将修改结果另存为新文件。\n修改要求：","Check the selected file first. Keep the original and save edits as a separate copy. Requested changes:")});
       },tr("继续处理 ","Continue ")+path)}
-     {button(tr("移出","Remove"),()=>void act(async()=>{await api.workspaces.ref(space.ref).setMetadata({[deliveryKey(r.path)]:null});view(undefined);say(tr("已移出，原件和历史版本保留。","Removed. Original and history preserved."))}),tr("移出 ","Remove ")+path)}
+     {p&&button(tr("移出","Remove"),()=>confirmRemoval(path),tr("移出 ","Remove ")+path)}
     </View>
-    {p&&<View style={{gap:10}}>
+    {p&&removal===path&&<View style={bar}>
+     <Text style={style}>{tr("移出后保留原件和历史版本。","The original and version history will be kept.")}</Text>
+     {button(tr("取消","Cancel"),()=>confirmRemoval(""))}
+     {button(tr("确认移出","Confirm removal"),()=>void act(async()=>{await api.workspaces.ref(space.ref).setMetadata({[deliveryKey(r.path)]:null});confirmRemoval("");view(undefined);say(tr("已移出，原件和历史版本保留。","Removed. Original and history preserved."))}))}
+    </View>}
+    {p&&<View style={{gap:16}}>
      <Text style={{...style,fontWeight:"600"}}>{p.expired?tr("对比副本已过期，请核对原件","Comparison expired. Check the original."):p.changes?tr("与上次确认或收录时相比 · ","Since last review · ")+p.changes.length+tr(" 处差异"," changes"):r.review?tr("与对比版本内容一致","Same content as the saved version"):tr("首次审阅 · 当前内容","First review · Current content")}</Text>
-     {p.changes?.slice(0,limit).map((x,i)=><View key={i} style={{gap:8,padding:14,borderRadius:8,backgroundColor:c.surface1}}>
+     {p.changes?.slice(0,limit).map((x,i)=><View key={i} style={{gap:15,padding:18,borderRadius:8,backgroundColor:c.surface1}}>
       <Text style={{...style,fontWeight:"600"}}>{place(x.after?.location??x.before?.location??"")} · {x.before?x.after?tr("修改","Edited"):tr("删除","Deleted"):tr("新增","Added")}</Text>
       {x.before&&<Text selectable style={{...style,borderLeftWidth:3,paddingLeft:10,borderColor:c.statusDanger}}>{tr("原文","Before")} · {x.before.text}</Text>}
       {x.after&&<Text selectable style={{...style,borderLeftWidth:3,paddingLeft:10,borderColor:c.statusSuccess}}>{tr("现文","After")} · {x.after.text}</Text>}
