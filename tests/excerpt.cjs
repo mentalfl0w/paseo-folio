@@ -1,0 +1,11 @@
+const assert=require("node:assert/strict"),{buildSync}=require("esbuild");
+const m={exports:{}};
+new Function("module","require",buildSync({entryPoints:["shared/excerpt.ts"],platform:"node",bundle:true,format:"cjs",write:false}).outputFiles[0].text)(m,require);
+const {excerpt}=m.exports;
+assert.equal(excerpt("  ","id","https://app.paseo.sh/"),undefined);
+const text="正文🙂".repeat(60);
+const a=excerpt("原文\r\n"+text,"id","https://app.paseo.sh/");
+assert.equal(a.text,"引用原文（仅供参考）\n> 原文\n> "+text);
+assert.equal(Array.from(a.title).length,37);
+assert(!a.url.includes("原文"));
+console.log("PASS full excerpt vs short title, multiline text, URL and empty selection");

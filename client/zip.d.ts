@@ -1,0 +1,1 @@
+declare const zip:{loadAsync(data:Uint8Array):Promise<{files:Record<string,unknown>;file(name:string):{async(type:"string"):Promise<string>}|null;file(name:string,content:string):void;generateAsync(options:{type:"uint8array",compression:"DEFLATE"}):Promise<Uint8Array>}>};export default zip

@@ -1,0 +1,18 @@
+package	version	license	license_files
+@formulajs/formulajs	2.9.3	MIT	LICENSE
+@fortune-sheet/core	1.0.4	MIT	
+@fortune-sheet/formula-parser	0.2.13	MIT	LICENSE
+@fortune-sheet/react	1.0.4	MIT	
+@types/regenerator-runtime	0.13.8	MIT	LICENSE
+bessel	1.0.2	Apache-2.0	LICENSE
+dayjs	1.11.23	MIT	LICENSE
+immer	9.0.21	MIT	LICENSE
+jstat	1.9.6	UNKNOWN	LICENSE
+lodash	4.18.1	MIT	LICENSE
+numeral	2.0.6	MIT	LICENSE
+react	19.1.0	MIT	LICENSE
+react-dom	19.1.0	MIT	LICENSE
+regenerator-runtime	0.14.1	MIT	LICENSE
+scheduler	0.26.0	MIT	LICENSE
+tiny-emitter	2.1.0	MIT	LICENSE
+uuid	8.3.2	MIT	LICENSE.md

@@ -1,0 +1,1 @@
+{"private":true,"type":"module","dependencies":{"@file-viewer/doc":"3.4.3","@file-viewer/renderer-ofd":"3.4.3","@web-ppt/core":"0.8.0","xlsx":"https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"}}

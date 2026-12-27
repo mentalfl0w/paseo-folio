@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict"),{buildSync}=require("esbuild");
+const m={exports:{}};
+new Function("module",buildSync({entryPoints:["client/progress.ts"],platform:"node",bundle:true,format:"cjs",write:false}).outputFiles[0].text)(m);
+const {progress}=m.exports;
+const run={turn:2,steps:[{kind:"read",target:"资料",state:"done"},{kind:"read",target:"资料",state:"done"}]};
+assert.equal(progress(run,2,false).hint,"已读取 1 份资料");
+assert.equal(progress(run,3,false).hint,"");
+assert.equal(progress(run,undefined,false).hint,"");
+run.steps.push({kind:"write",state:"running",target:"结果.docx"});
+assert.equal(progress(run,2,false).title,"正在保存文件");
+assert.equal(progress(run,2,true).title,"等待你的确认");
+run.steps[2].state="done";
+assert.equal(progress(run,2,false).hint,"已保存 结果.docx");
+console.log("Turn attribution, distinct inputs, file write and permission state passed");

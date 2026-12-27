@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict"),{buildSync}=require("esbuild");
+const m={exports:{}};
+new Function("module",buildSync({entryPoints:["client/quote.ts"],platform:"node",bundle:true,format:"cjs",write:false}).outputFiles[0].text)(m);
+const {quoteDraft}=m.exports;
+assert.equal(quoteDraft(" \n","草稿"),"草稿");
+assert.equal(quoteDraft(" 第一段\r\n\r\n第二段 ","  再解释\n"),"> 第一段\n> \n> 第二段\n\n  再解释\n");
+assert.equal(quoteDraft("问题",""),"> 问题\n\n");
+assert.equal(quoteDraft("新",quoteDraft("旧","草稿")),"> 新\n\n> 旧\n\n草稿");
+assert.equal(quoteDraft("长".repeat(9000),"问").length,9005);
+console.log("PASS multiline quote, repeated quote, blank selection, long text and draft preservation");

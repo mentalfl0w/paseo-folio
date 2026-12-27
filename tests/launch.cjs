@@ -1,0 +1,28 @@
+const assert = require("node:assert/strict"), {buildSync}=require("esbuild");
+const m={exports:{}};
+new Function("module","require",buildSync({entryPoints:["client/launch.ts"],bundle:true,platform:"node",format:"cjs",write:false}).outputFiles[0].text)(m,require);
+const {taskPrompt,creationKey}=m.exports;
+const file={path:"reports/summary.docx",location:"第 1 段",excerpt:"资料内容"};
+assert.equal(taskPrompt(" 任务 ",[]),"任务");
+assert.match(taskPrompt("任务",[file]),/reports\/summary.docx/);
+assert.match(taskPrompt("任务",[file],"review"),/已加载技能 review/);
+assert.throws(()=>taskPrompt(" ",[]));
+assert.throws(()=>taskPrompt("任务",[file,file]));
+assert.throws(()=>taskPrompt("任务",[{...file,path:"../a.docx"}]));
+assert.throws(()=>taskPrompt("任务",[],"foo\nbar"));
+assert.notEqual(creationKey(),creationKey());
+console.log("launch prompt passed");
+const {handoffRefs}=m.exports;
+const handoff=handoffRefs(["阶段汇总.docx","子目录/事项明细.xlsx"]);
+assert.deepEqual(handoff.map(r=>r.excerpt),["",""]);
+const prompt=taskPrompt("接续任务",handoff);
+assert.match(prompt,/"阶段汇总.docx" · 当前文件（未附正文）/);
+assert.match(prompt,/"子目录\/事项明细.xlsx"/);
+assert.throws(()=>handoffRefs(["../outside.docx"]));
+assert.throws(()=>handoffRefs(["a.docx","a.docx"]));
+assert.throws(()=>handoffRefs(Array.from({length:9},(_,i)=>i+".docx")));
+assert.throws(()=>handoffRefs([]));
+console.log("handoff paths and explicit scope passed");
+
+assert.equal(taskPrompt("核对",[{path:"a/b.csv",location:"文件名",excerpt:"b.csv"}]).split("b.csv").length,2);
+assert.match(taskPrompt("核对",[file]),/第 1 段.*资料内容/);

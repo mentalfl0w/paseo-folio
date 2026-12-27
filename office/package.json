@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "dependencies": {
+    "docx": "9.6.1",
+    "exceljs": "4.4.0",
+    "htmlparser2": "8.0.2",
+    "pdfjs-dist": "4.10.38",
+    "pptxgenjs": "4.0.1",
+    "saxes": "5.0.1"
+  }
+}

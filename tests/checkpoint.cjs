@@ -1,0 +1,21 @@
+const assert=require("node:assert/strict"),{buildSync}=require("esbuild"),fs=require("node:fs/promises"),os=require("node:os"),path=require("node:path"),{createHash}=require("node:crypto"),JSZip=require("jszip");
+function load(entry){const m={exports:{}};new Function("module","require",buildSync({entryPoints:[entry],bundle:true,platform:"node",format:"cjs",write:false,external:["@getpaseo/plugin","@getpaseo/plugin/server"]}).outputFiles[0].text)(m,id=>id.startsWith("@getpaseo/plugin")?{defineRpc:x=>x,defineAgentTool:x=>x}:require(id));return m.exports}
+const {previous,continuePrompt,missingFormats}=load("shared/continuation.ts");
+const {citations}=load("shared/citations.ts");
+const req="请生成 Word 和 Excel", saved=[[12,"结果.xlsx"]];
+const prompt=continuePrompt(req,saved);
+assert.deepEqual(previous(prompt),{saved,original:req});
+assert.equal(continuePrompt(prompt,saved),prompt);
+assert.equal(previous(continuePrompt(req,[[12,"../结果.xlsx"]])),undefined);
+assert.deepEqual(missingFormats(prompt,["结果.xlsx"]),["Word"]);
+assert.deepEqual(missingFormats(prompt,["结果.xlsx","报告.docx"]),[]);
+assert.deepEqual(missingFormats("生成 Excel\n\n参考文件\nWord",["结果.xlsx"]),[]);
+const paths=["事项清单.csv","事项明细.xlsx","工作说明.md"];
+const refs=citations("事项清单.csv 第 2 至 4 行 · 详见事项明细.xlsx 的进度表 B2–B5",paths);
+assert.deepEqual(refs[0].locations,["第 2 行","第 3 行","第 4 行"]);
+assert.deepEqual(refs[1].locations,["进度表 · B2","进度表 · B3","进度表 · B4","进度表 · B5"]);
+assert.deepEqual(citations("工作说明.md 第 2 行",paths)[0].locations,["第 2 行"]);
+assert.deepEqual(citations("其它.md 第 1 行",paths),[]);
+assert.deepEqual(citations("事项明细.xlsx 进度!A1:A80",paths),[]);
+assert.deepEqual(citations("事项明细.xlsx 进度!A1:B5",paths),[]);
+console.log("PASS scoped continuation and citation ranges");

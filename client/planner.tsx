@@ -1,0 +1,199 @@
+import React,{useRef,useState} from "react";
+import {View,Text,Pressable,TextInput,ScrollView} from "react-native";
+import {useWorkspace,useWorkspaceLayout,useAgent,usePaseo,useRpc,type PluginScreenProps} from "@getpaseo/plugin/client";
+import {Icon} from "@getpaseo/plugin/client/ui";
+import {english,tr} from "./lang";
+import {uiSize,palette,leading} from "./visual";
+import {field,plan,plans,emptyPlan,scopeKey,readLocal,resumeText,selectedPlan,type Plan,type Material} from "../shared/plan";
+import {sectionsRpc,type Sections} from "../shared/sections";
+import {readablePath} from "../shared/work-read";
+import {catalogRpc} from "../shared/catalog";
+import type {Hit} from "../shared/search";
+import {documentTarget} from "./reader-target";
+import {reveal} from "./passage";
+import {LaunchTask} from "./launch-task";
+type Props=Pick<PluginScreenProps,"theme"|"host"|"navigation">&{folder:string;focus:(active:boolean)=>void};
+const row={flexDirection:"row" as const,alignItems:"center" as const,flexWrap:"wrap" as const,gap:8};
+function Session({folder,host,navigation,theme,id}:Props&{id:string}){
+ const agent=useAgent(id);
+ if(!agent||agent.workspaceId!==folder||agent.hostId!==host.id||agent.status==="closed")return null;
+ return <Pressable accessibilityRole="button" onPress={()=>navigation?.openAgent({agentId:id,serverId:host.id})} style={{minHeight:44,justifyContent:"center"}}>
+  <Text style={{fontSize:uiSize(theme,15),color:palette(theme.colors).emphasis}}>{tr("返回对话","Open chat")}　{agent.title||id}</Text>
+ </Pressable>
+}
+export function Planner(props:Props){
+ const w=useWorkspace(props.folder);
+ if(!w?.directory||w.hostId!==props.host.id)return null;
+ const scope=scopeKey(props.host.id,w.id,w.directory);
+ return <Board key={scope} {...props} scope={scope} directory={w.directory}/>;
+}
+function Board({scope,directory,...props}:Props&{scope:string;directory:string}){
+ const {host,theme,folder,navigation}=props;
+ const api=usePaseo(),w=useWorkspace(folder),layout=useWorkspaceLayout(folder);
+ const list=useRpc(catalogRpc),read=useRpc(sectionsRpc);
+ const rows=plans(w?.metadata??{});
+ const [recovery,recover]=useState(()=>readLocal(scope));
+ const [p,set]=useState<Plan|undefined>(()=>selectedPlan(recovery?.id??null,rows)&&recovery?.updated===rows.find(x=>x.id===recovery?.id)?.updated?recovery:undefined);
+ React.useEffect(()=>{props.focus(!!p);return ()=>props.focus(false)},[!!p,props.focus]);
+ const [step,typeStep]=useState(""),[msg,say]=useState(""),[query,search]=useState(""),[all,expand]=useState(false);
+ const [files,show]=useState<string[]>(),[book,browse]=useState<(Sections&{path:string})>();
+ const [excerpt,showExcerpt]=useState(false);
+ const [draft,stage]=useState<{text:string;refs:Hit[]}>();
+ const [busy,wait]=useState(false),lock=useRef(false);
+ const v=palette(theme.colors),c=theme.colors;
+ const normal={fontSize:uiSize(theme,15),lineHeight:leading(theme,23),color:v.ink};
+ const muted={...normal,fontSize:uiSize(theme,14),color:v.muted};
+ const box={...normal,borderRadius:12,borderWidth:1,borderColor:v.line,backgroundColor:v.canvas,minHeight:46,padding:11};
+ const action=(title:string,fn:()=>void,primary=false,label=title,disabled=false)=><Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={disabled||busy} onPress={fn}
+ style={({pressed})=>({borderRadius:10,backgroundColor:primary?v.accent:pressed?v.tint:v.soft,minHeight:44,minWidth:44,alignItems:"center",justifyContent:"center",paddingHorizontal:14,paddingVertical:8,opacity:disabled||busy?.55:1,maxWidth:"100%"})}>
+ <Text style={{...normal,color:primary?v.onAccent:v.emphasis,fontWeight:"500"}}>{title}</Text></Pressable>;
+ const status=(s:Plan["state"])=>s==="done"?tr("已完成","Done"):s==="on_hold"?tr("已暂停","Paused"):tr("进行中","In progress");
+ const progress=(r:Plan)=>r.steps.filter(s=>s.done).length+" / "+r.steps.length;
+ const reset=()=>{typeStep("");showExcerpt(false);show(undefined);browse(undefined);stage(undefined);search("");say("")};
+ function edit(next:Plan){
+  set(next);stage(undefined);recover(next);say("");
+  try{localStorage.setItem(scope,JSON.stringify(next))}catch{say(tr("无法暂存，请手动保存。","Draft storage unavailable. Save manually."))}
+ }
+ function enter(next:Plan){reset();set(next)}
+ function close(){reset();set(undefined)}
+ async function perform(fn:()=>Promise<void>){
+  if(lock.current)return;
+  lock.current=true;wait(true);say("");
+  try{await fn()}catch{say(tr("无法完成，请检查材料版本或主机连接。","Could not finish. Check the file version and connection."))}
+  finally{lock.current=false;wait(false)}
+ }
+ async function save(next:Plan){
+  if(!w||!next.title.trim())throw Error("Title");
+  const handle=api.workspaces.ref(w.ref),fresh=await handle.refresh();
+  if(fresh?.workspaceDirectory!==directory)throw Error("Folder");
+  const old=plans(fresh.metadata??{}).find(x=>x.id===next.id);
+  if((old?.updated??0)!==next.updated){
+   say(tr("其他窗口已修改此任务，草稿仍保留。请另存任务。","This task changed elsewhere. Save the draft as a new task."));return;
+  }
+  const saved=plan.parse({...next,updated:Math.max(next.updated+1,Date.now())});
+  await handle.setMetadata({[field(saved.id)]:saved});
+  if(readLocal(scope)?.id===saved.id){try{localStorage.removeItem(scope)}catch{}recover(undefined)}
+  set(saved);return saved;
+ }
+ function attach(m:Material){
+  if(!p)return;
+  edit({...p,materials:[...p.materials.filter(x=>x.path!==m.path),m]});
+  browse(undefined);show(undefined);search("");
+ }
+ function choose(path:string){void perform(async()=>{
+  const data=await read({workspace:folder,path});
+  browse({...data,path});search("");show(undefined);
+ })}
+ async function open(m:Material){
+  const data=await read({workspace:folder,...m});
+  const tab=layout.open(documentTarget(m.path),{placement:{type:"focused"}});
+  if(data.signature&&/\.docx$/i.test(m.path))reveal(JSON.stringify([host.id,folder,tab.tabId]),{path:m.path,index:-1,signature:data.signature,label:"",paragraph:""});
+  navigation?.openWorkspace({workspaceId:folder,serverId:host.id});
+ }
+ async function prepare(current:Plan){
+  const text=resumeText(current,english());
+  if(!text)return;
+  const refs:Hit[]=[];
+  for(const m of current.materials){
+   try{
+    const data=await read({workspace:folder,...m});
+    refs.push({path:m.path,location:data.location??tr("当前文件","Current file"),excerpt:data.excerpt??""});
+   }catch{say(m.path+tr(" 已变化或不可用，请重新选择。"," changed or is unavailable. Select it again."));return}
+  }
+  const saved=await save({...current,state:"in_progress"});
+  if(saved)stage({text,refs});
+ }
+ const active=rows.filter(r=>r.state!=="done");
+ const visible=all?rows:active.slice(0,4);
+ const remaining=p?.steps.filter(s=>!s.done).length;
+ const done=!!p&&(p.state==="done"||p.steps.length>0&&!remaining);
+ const dirty=!!p&&recovery?.id===p.id;
+ return <View style={{gap:14,marginTop:22,paddingTop:18,borderTopWidth:1,borderColor:v.line}}>
+  <View style={{...row,justifyContent:"space-between"}}>
+   <Text style={{...normal,fontSize:uiSize(theme,19),fontWeight:"600"}}>{p?tr("任务详情","Task details"):tr("我的任务","My tasks")}</Text>
+   <View style={row}>
+    {!p&&rows.length>visible.length&&action(tr("查看全部","View all"),()=>expand(true))}
+    {!p&&all&&action(tr("收起","Show less"),()=>expand(false))}
+    {p?action(tr("返回任务","Back to tasks"),close):!recovery&&action(tr("＋ 新建任务","＋ New task"),()=>enter(emptyPlan()))}
+   </View>
+  </View>
+  {!!msg&&<Text accessibilityLiveRegion="polite" style={normal}>{msg}</Text>}
+  {!p&&recovery&&<View style={row}>
+   {action(tr("恢复草稿","Restore draft"),()=>enter(recovery),true)}
+   <Text style={muted}>{recovery.title}</Text>
+   {action(tr("舍弃草稿","Discard draft"),()=>{try{localStorage.removeItem(scope)}catch{}recover(undefined)})}
+  </View>}
+  {!p&&!visible.length&&!recovery&&<Text style={muted}>{tr("把需要多次跟进的工作放在这里，保留材料和下一步。","Keep files, steps and related chats together for ongoing work.")}</Text>}
+  {!p&&visible.map(r=><Pressable accessibilityRole="button" key={r.id} accessibilityLabel={r.title} disabled={!!recovery} onPress={()=>enter(r)} style={({pressed})=>({...row,borderWidth:1,borderColor:v.line,backgroundColor:pressed?v.soft:c.surface0,borderRadius:14,padding:16})}>
+    <Icon name={r.state==="done"?"Check":"ListChecks"} size={21} color={v.emphasis}/>
+    <View style={{flex:1,minWidth:100,gap:5}}>
+     <Text style={{...normal,fontWeight:"600"}}>{r.title}</Text>
+     <Text numberOfLines={2} style={muted}>{r.steps.find(s=>!s.done)?.title||r.note||status(r.state)}</Text>
+     {!!r.steps.length&&<View style={{height:7,backgroundColor:v.line,borderRadius:5}}><View style={{height:7,borderRadius:5,width:(r.steps.filter(s=>s.done).length*100/r.steps.length+"%") as `${number}%`,backgroundColor:v.accent}}/></View>}
+    </View>
+    <Text style={muted}>{status(r.state)} {r.steps.length?progress(r):""}</Text>
+    <Icon name="ChevronRight" size={18} color={v.emphasis}/>
+  </Pressable>)}
+  {p&&<View style={{...v.panel,gap:16,padding:18}}>
+   <TextInput style={box} accessibilityLabel={tr("任务名称","Task name")} placeholder={tr("任务名称","Task name")} placeholderTextColor={c.foregroundMuted} value={p.title} editable={!busy&&!draft} maxLength={120} onChangeText={title=>edit({...p,title})}/>
+   <View style={row}><Text style={muted}>{status(p.state)} · {progress(p)}</Text>{dirty&&<Text style={muted}>{tr("本机草稿","Local draft")}</Text>}</View>
+   {!draft&&<>
+    {p.steps.map((s,i)=><View key={i} style={row}>
+     <Pressable accessibilityRole="checkbox" accessibilityLabel={s.title} accessibilityState={{checked:s.done}} disabled={busy} onPress={()=>edit({...p,state:"in_progress",steps:p.steps.map((r,n)=>i===n?{...r,done:!r.done}:r)})} style={{...row,flex:1,minHeight:44}}>
+      <Icon name={s.done?"Check":"Circle"} size={19} color={v.emphasis}/><Text style={{...normal,flex:1,textDecorationLine:s.done?"line-through":"none"}}>{s.title}</Text>
+     </Pressable>
+     {action("×",()=>edit({...p,steps:p.steps.filter((_,n)=>i!==n)}),false,tr("移除 ","Remove ")+s.title)}
+    </View>)}
+    {p.steps.length<40&&<View style={row}>
+      <TextInput style={{...box,flex:1,minWidth:135}} editable={!busy} placeholderTextColor={c.foregroundMuted} value={step} maxLength={180} accessibilityLabel={tr("步骤","Step")} placeholder={tr("添加一个步骤","Add a step")} onChangeText={typeStep}/>
+      {action(tr("添加步骤","Add step"),()=>{edit({...p,state:"in_progress",steps:[...p.steps,{title:step.trim(),done:false}]});typeStep("")},false,undefined,!step.trim())}
+    </View>}
+    <TextInput style={{...box,minHeight:78}} editable={!busy} value={p.note} multiline maxLength={1500} placeholderTextColor={c.foregroundMuted} accessibilityLabel={tr("进度备注","Progress notes")} placeholder={tr("已确认的信息、待处理问题和下一步…","Decisions, open questions and next steps…")} onChangeText={note=>edit({...p,note})}/>
+    <Text style={{...normal,fontWeight:"600"}}>{tr("任务材料","Materials")} · {p.materials.length}/8</Text>
+    {p.materials.map(m=><View key={m.path} style={row}>
+     <Pressable accessibilityRole="button" accessibilityLabel={tr("打开 ","Open ")+m.path} onPress={()=>void perform(()=>open(m))} style={{flex:1,minWidth:110,minHeight:44,justifyContent:"center"}}>
+      <Text style={{...normal,color:v.emphasis}}>{tr("打开 · ","Open · ")}{m.path}</Text>
+      <Text style={muted}>{m.section===undefined?tr("仅路径","Path only"):tr("目录位置 ","Outline entry ")+(m.ordinal??m.section+1)}</Text>
+     </Pressable>
+     {action(tr("重选","Reselect"),()=>choose(m.path),false,tr("重选 ","Reselect ")+m.path)}
+     {action("×",()=>edit({...p,materials:p.materials.filter(x=>x!==m)}),false,tr("移除 ","Remove ")+m.path)}
+    </View>)}
+    {!files&&!book&&p.materials.length<8&&<View style={row}>{action(tr("关联材料","Link files"),()=>void perform(async()=>{search("");show((await list({workspace:folder})).paths.filter(x=>readablePath.safeParse(x).success))}))}</View>}
+    {(files||book)&&<>
+      <View style={row}>
+       <TextInput style={{...box,flex:1,minWidth:160}} placeholderTextColor={c.foregroundMuted} accessibilityLabel={book?tr("筛选章节","Find section"):tr("筛选材料","Find file")} placeholder={book?tr("筛选章节","Find section"):tr("筛选材料","Find file")} value={query} onChangeText={search}/>
+       {action(tr("取消","Cancel"),()=>{show(undefined);browse(undefined)})}
+      </View>
+      {book&&<><Text style={normal}>{book.path} · {book.partial?tr("部分目录","Partial outline"):tr("选择一节或只关联路径","Choose a section or link the path only")}</Text>
+      {action(tr("仅关联路径","Link path only"),()=>attach({path:book.path,version:book.version}))}</>}
+      <ScrollView style={{maxHeight:230}} contentContainerStyle={{gap:6}}>
+       {files?.filter(x=>x.toLowerCase().includes(query.toLowerCase())).map(path=>action(path,()=>choose(path)))}
+       {book?.sections.filter(x=>x.title.toLowerCase().includes(query.toLowerCase())).map(x=>action(x.title,()=>attach({path:book.path,version:book.version,section:x.index,ordinal:book.sections.indexOf(x)+1}),false,x.title+" · "+(x.index+1)))}
+      </ScrollView>
+    </>}
+    <Text style={muted}>{tr("保存到当前工作区。新对话只带任务名称、首个未完成步骤、备注及所选材料。","Saved in this workspace. A new chat gets the title, first open step, notes and selected materials only.")}</Text>
+    <View style={row}>
+     {action(tr("保存任务","Save task"),()=>void perform(async()=>{if(await save(p))close()}),true,undefined,!p.title.trim())}
+     {!done&&action(tr("继续到新对话","Continue in new chat"),()=>void perform(()=>prepare(p)),false,undefined,!p.title.trim())}
+     {p.state!=="done"&&action(p.state==="on_hold"?tr("恢复任务","Resume task"):tr("暂停任务","Pause task"),()=>edit({...p,state:p.state==="on_hold"?"in_progress":"on_hold"}))}
+     {action(p.state==="done"?tr("重新打开","Reopen"):tr("完成任务","Mark done"),()=>edit({...p,state:p.state==="done"?"in_progress":"done"}),false,undefined,p.state!=="done"&&!!remaining)}
+     {msg&&dirty&&action(tr("另存任务","Save as new"),()=>edit({...p,id:crypto.randomUUID(),updated:0}))}
+    </View>
+    {p.agents.map(id=><Session key={id} id={id} {...props}/>)}
+   </>}
+   {draft&&<>
+    <Text style={normal}>{tr("发送前预览","Review before sending")}</Text>
+    {draft.refs.map(x=><View key={x.path} style={{padding:12,borderRadius:12,backgroundColor:v.canvas,gap:6}}><Text style={{...normal,fontWeight:"600"}}>{x.path} · {x.excerpt?x.excerpt.length+tr(" 字符"," characters"):tr("仅路径","Path only")}</Text>
+      {!!x.excerpt&&<Text selectable numberOfLines={excerpt?undefined:3} style={muted}>{x.excerpt}</Text>}
+     </View>)}
+    {draft.refs.some(x=>x.excerpt)&&action(excerpt?tr("收起原文","Collapse excerpts"):tr("展开摘录","Show full excerpts"),()=>showExcerpt(!excerpt))}
+    {action(tr("返回修改","Edit task"),()=>stage(undefined))}
+    <LaunchTask {...props} compact spaces={w?[w.ref]:[]} lockedWorkspace={{id:folder,directory}} initialRefs={draft.refs}
+      planDraft={{text:draft.text,materials:p.materials,created:async id=>{
+        const next={...p,agents:[id,...p.agents.filter(a=>a!==id)].slice(0,12)};
+        try{if(!await save(next))edit(next)}catch{edit(next)}
+      }}}/>
+   </>}
+  </View>}
+ </View>;
+}

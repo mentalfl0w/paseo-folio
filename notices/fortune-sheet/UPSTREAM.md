@@ -1,0 +1,1 @@
+FortuneSheet core/react 1.0.4 — npm manifests MIT; upstream LICENSE: https://github.com/ruilisi/fortune-sheet/blob/master/LICENSE (copyright verified). Source: https://github.com/ruilisi/fortune-sheet. Bundled dependencies listed in inventory. Full dependency notices and public release review remain separate.

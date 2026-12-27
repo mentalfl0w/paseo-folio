@@ -1,0 +1,34 @@
+const assert=require("node:assert/strict");
+const {buildSync}=require("esbuild");
+const m={exports:{}};
+let update,disconnected=false;
+class Observer {
+  constructor(fn){update=fn;}
+  observe(){disconnected=false}
+  disconnect(){disconnected=true;}
+}
+const src=buildSync({entryPoints:["client/web-chrome.ts"],bundle:true,write:false,format:"cjs",platform:"node"}).outputFiles[0].text;
+new Function("module","MutationObserver",src)(m,Observer);
+const {enhanceInput,foldFooter}=m.exports;
+const zh="给智能体发消息，标记 @files，或使用 /commands 和 /skills";
+const en="Message the agent, tag @files, or use /commands and /skills";
+const hint="接下来想怎么做？";
+const a={placeholder:zh,value:"draft not sent"},b={placeholder:en},other={placeholder:"custom plugin prompt"};
+let fields=[a],attached=true;
+const parent={matches:()=>false,contains:()=>attached,querySelector:()=>null,querySelectorAll:q=>q.includes("textarea")?fields:[{}]};
+const anchor={parentElement:parent,closest:()=>null};
+assert.equal(foldFooter(anchor),undefined);
+assert.equal(enhanceInput(null),undefined);
+const off=enhanceInput(anchor);
+assert.equal(a.placeholder,hint);
+fields=[b];update();
+assert.equal(a.placeholder,zh);assert.equal(b.placeholder,hint);
+b.placeholder="custom plugin prompt";update();off();
+assert.equal(b.placeholder,other.placeholder);assert(disconnected);
+fields=[a,other];const stop=enhanceInput(anchor);
+assert.equal(a.placeholder,zh);
+fields=[other];update();assert.equal(other.placeholder,"custom plugin prompt");
+fields=[a];update();assert.equal(a.placeholder,hint);
+attached=false;update();assert.equal(a.placeholder,zh);
+assert.equal(a.value,"draft not sent");stop();assert(disconnected);
+console.log("Web composer: scoped hint, third-party prompt, pane ambiguity, reparent and teardown passed");

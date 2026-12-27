@@ -1,0 +1,15 @@
+const {buildSync}=require("esbuild"),assert=require("node:assert/strict");
+const m={exports:{}};
+new Function("module",buildSync({entryPoints:["client/progress.ts"],platform:"node",bundle:true,format:"cjs",write:false}).outputFiles[0].text)(m);
+const {receipts}=m.exports;
+assert.equal(receipts().summary,"");
+const steps=[["read","a"],["read","a"],["write","b"],["read","b"],["write","b"],["read","x","failed"],["write","y","running"]].map(([kind,target,state="done"],id)=>({id,kind,target,state}));
+const r=receipts({steps});
+assert.equal(r.done.length,5);
+assert.equal(r.summary,"已读 1 份资料  ·  已保存 1 份文件");
+assert.match(receipts({steps,omitted:3}).summary,/近期记录/);
+assert.equal(receipts({steps:[{kind:"search",state:"done",target:"q"}]}).summary,"查找 1 次");
+console.log("PASS unique completed files, re-read output, hidden history, failed and running events");
+const replay={kind:"write",state:"done",target:"旧稿",note:"replayed"};
+assert.equal(receipts({steps:[replay,replay]}).summary,"已复用 1 份文件");
+assert.equal(receipts({steps:[{...replay,note:undefined},replay]}).summary,"已保存 1 份文件");

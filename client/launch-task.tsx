@@ -1,0 +1,650 @@
+import {discover,startupAdvice} from "./discovery";
+import {place} from "./lang";
+import {tr,english} from "./lang";
+import {reviewRpc} from "../shared/review";
+import {uiSize,leading} from "./visual";
+import {FileMark} from "./file-mark";
+import {draftId,readDraft,saveDraft,sentDraft} from "./drafts";
+import { palette } from "./visual";
+import { Icon } from "@getpaseo/plugin/client/ui";
+import type { Route } from "../shared/capability";
+import { workInstruction, externalInstruction } from "../shared/work-instruction";
+import { officeInstruction, externalOfficeInstruction } from "../shared/office-instruction";
+import { useDefaultModel } from "./model-manager";
+import { validDefault } from "./model-preference";
+import React, { useEffect, useState, useRef } from "react";
+import { View, Text, TextInput, Pressable, ScrollView } from "react-native";
+import {
+  usePaseo,
+  useWorkspace,
+  useRpc,
+  type WorkspaceRef,
+  type PluginScreenProps,
+} from "@getpaseo/plugin/client";
+import { available, models, type Provider } from "./readiness";
+import { searchRpc, type Hit, type Result } from "../shared/search";
+import { creationKey, taskPrompt } from "./launch";
+type Props = Pick<PluginScreenProps, "host" | "theme" | "navigation"> & {
+  spaces: readonly WorkspaceRef[];
+  compact?: boolean;
+  banner?: boolean;
+  focusId?:string;
+  draftFolder?:string;
+  initialRefs?: Hit[];
+  planDraft?:{text:string;materials:import("../shared/plan").Material[];created:(id:string)=>Promise<void>};
+  continuation?:{path:string;version:string;text:string};
+  lockedWorkspace?: {id:string; directory:string};
+};
+function WorkspaceName({
+  refValue,
+  theme,
+}: {
+  refValue: WorkspaceRef;
+  theme: Props["theme"];
+}) {
+  const w = useWorkspace(refValue);
+  return (
+    <View style={{ gap: 2, minWidth: 0 }}>
+      <Text
+        numberOfLines={1}
+        style={{
+          color: theme.colors.foreground,
+          fontSize:uiSize(theme,14),
+          fontWeight: "500",
+        }}
+      >
+        {w?.title || w?.name || refValue.id}
+      </Text>
+      <Text
+        numberOfLines={1}
+        style={{ fontSize:uiSize(theme,12), color: theme.colors.foregroundMuted }}
+      >
+        {w?.directory || w?.projectDisplayName || ""}
+      </Text>
+    </View>
+  );
+}
+export function LaunchTask({
+  host,
+  theme,
+  navigation,
+  spaces,
+  initialRefs,continuation,planDraft,
+  compact, banner, focusId, draftFolder,
+  lockedWorkspace,
+}: Props) {
+  const api = usePaseo(),
+    run = useRpc(searchRpc),
+    c = theme.colors, v = palette(c);
+  const [space, setSpace] = useState(lockedWorkspace?.id ?? (spaces.length === 1 ? spaces[0].id : "")),
+    [providers, setProviders] = useState<Provider[]>([]),
+    [provider, setProvider] = useState(""),
+    [model, setModel] = useState(""),
+    [loading, wait] = useState(true),
+    [revision, refresh] = useState(0);
+  const [catalogError,setCatalogError]=useState(false);
+  const [focused,focus]=useState(false);
+  const input=useRef<TextInput>(null);
+  const verify=useRpc(reviewRpc);
+  const draft=draftId(host.id,draftFolder);
+  useEffect(()=>{
+    if(!focusId)return;
+    const frame=requestAnimationFrame(()=>input.current?.focus());
+    return ()=>cancelAnimationFrame(frame);
+  },[focusId]);
+  const [recovered,markRecovered]=useState(()=>!!readDraft(draft));
+  const [text, type] = useState(()=>readDraft(draft)||planDraft?.text||continuation?.text||""),
+    [selected, pick] = useState<Hit[]>(initialRefs ?? []),
+    [query, setQuery] = useState(""),
+    [result, setResult] = useState<Result>(),
+    [searching, setSearching] = useState(false),
+    [searchError, setSearchError] = useState(""),
+    [menu, show] = useState(""),
+    [skill, setSkill] = useState(""),
+    [office, setOffice] = useState(false),
+    [advanced,setAdvanced]=useState(false),
+    [legacy, setLegacy] = useState(false),
+    [route,setRoute]=useState<Route>("builtin"),
+    [busy, setBusy] = useState(false),
+    [error, fail] = useState(""),
+    [created, setCreated] = useState("");
+  const pref = useDefaultModel(host.id),
+    manual = useRef(false);
+  const lock = useRef(false),
+    serial = useRef(0),
+    attempt = useRef<{ signature: string; key: string } | undefined>(undefined);
+  useEffect(()=>{if(!space&&spaces.length===1)setSpace(spaces[0].id)},[space,spaces]);
+  const w = spaces.find((s) => s.id === space && s.hostId === host.id);
+  const snapshot = useWorkspace(w ?? "");
+  const directory = snapshot?.directory || "";
+  const prior = useRef({ space, directory: lockedWorkspace?.directory ?? directory });
+  useEffect(() => {
+    if (lockedWorkspace && !directory) return;
+    if (
+      prior.current.space !== space ||
+      prior.current.directory !== directory
+    ) {
+      prior.current = { space, directory };
+      ++serial.current;
+      pick([]);
+      setResult(undefined);
+      setSearching(false);
+    }
+  }, [space, directory, lockedWorkspace]);
+  const ready = providers.filter((p) => available(p) && models(p).length);
+  const active = ready.find((p) => p.provider === provider);
+  const options = active ? models(active) : [];
+  const modelValid = options.some((m) => m.id === model);
+  useEffect(() => {
+    if (manual.current || busy || created) return;
+    if (validDefault(pref, providers)) {
+      setProvider(pref!.provider);
+      setModel(pref!.model);
+    } else {
+      setProvider("");
+      setModel("");
+    }
+  }, [pref, providers, busy, created]);
+  useEffect(() => {
+    let live = true;
+    wait(true);
+    setCatalogError(false);
+    setProviders([]);
+    (async () => {
+      try {
+        if (revision) await api.providers.refresh();
+        const entries=await discover(api.providers,()=>live);
+        if (live) setProviders(entries);
+      } catch {
+        if(live)setCatalogError(true);
+      } finally {
+        if (live) wait(false);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [host.id, api, revision]);
+  const muted = { fontSize:uiSize(theme,13), color: c.foregroundMuted, lineHeight:leading(theme,19) };
+  const chip = { minHeight:44,justifyContent:"center" as const,
+    backgroundColor: c.surface1,
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+  };
+  const btn = (
+    label: string,
+    fn: () => void,
+    disabled = false,
+    primary = false,
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled || busy}
+      onPress={fn}
+      style={{
+        ...chip,
+        ...(compact ? {paddingHorizontal:7,minHeight:44} : {}),
+        ...(label===tr("执行任务","Run task")&&!compact?{paddingHorizontal:19,paddingVertical:11,borderRadius:22}:{}),
+        ...(compact && label===tr("执行任务","Run task") ? {width:44,justifyContent:"center" as const,borderRadius:18} : {}),
+        maxWidth:"100%",backgroundColor: primary ? (label.includes(tr("处理文件","File access"))||label.endsWith(tr("优先","preferred"))?v.tint:v.accent) : /^(工作区|助手|模型|选择|Workspace|Agent|Model|Choose)/.test(label)?"transparent":c.surface1,
+        borderWidth: 0,
+        flexDirection: "row", gap: 6, alignItems: "center",
+        opacity: disabled || busy ? 0.55 : 1,
+      }}
+    >
+      {label===tr("添加文件","Add files")?<Icon name="Paperclip" size={15} color={c.foregroundMuted}/>:label.startsWith(tr("工作区","Workspace")) || label===tr("选择文件夹","Choose folder") ? <Icon name="Folder" size={14} color={c.foregroundMuted}/> : label.startsWith(tr("助手","Agent"))||label===tr("选择助手","Choose agent") ? <Icon name="Bot" size={14} color={c.foregroundMuted}/> : label.startsWith(tr("模型","Model"))||label===tr("选择模型","Choose model") ? <Icon name="Cpu" size={14} color={c.foregroundMuted}/> : label.startsWith(tr("技能","Skill")) ? <Icon name="Puzzle" size={14} color={c.foregroundMuted}/> : label.includes(tr("处理文件","File access")) ? <Icon name="Briefcase" size={14} color={primary?v.ink:c.foregroundMuted}/> : label===tr("执行任务","Run task") ? <Icon name="ArrowUp" size={compact?19:14} color={v.onAccent}/> : null}
+      {!(compact && label===tr("执行任务","Run task")) && <Text
+        style={{
+          fontSize:uiSize(theme,13),flexShrink:1,
+          color: primary ? (label.includes(tr("处理文件","File access"))||label.endsWith(tr("优先","preferred"))?v.ink:v.onAccent) : c.foreground,
+          fontWeight: primary ? "600" : "400",
+        }}
+      >
+        {label===tr("执行任务","Run task")?tr("发送","Send"):label.replace(/^(工作区|助手|模型|Workspace|Agent|Model) · /,"").replace(tr("技能（可选）","Skill (optional)"),tr("技能","Skill"))}
+      </Text>}
+      {/^(工作区|助手|模型|选择|Workspace|Agent|Model|Choose)/.test(label)&&<Icon name="ChevronDown" size={13} color={c.foregroundMuted}/>}
+    </Pressable>
+  );
+  function switchSpace(id: string) {
+    if (lockedWorkspace) return;
+    if (space !== id) {
+      ++serial.current;
+      setSpace(id);
+      pick([]);
+      setResult(undefined);
+      setSearching(false);
+      setQuery("");
+      setSearchError("");
+    }
+    show("");
+  }
+  async function search() {
+    if (!w || !query.trim() || searching) return;
+    const n = ++serial.current;
+    setSearching(true);
+    setResult(undefined);
+    setSearchError("");
+    try {
+      const data = await run({ workspace: w.id, query: query.trim() });
+      if (n === serial.current) setResult(data);
+    } catch {
+      if (n === serial.current) setSearchError(tr("未能检索资料，请稍后重试。","Search failed. Retry later."));
+    } finally {
+      if (n === serial.current) setSearching(false);
+    }
+  }
+  const valid =
+    !!w &&
+    !!snapshot?.directory &&
+    (!lockedWorkspace || (w.id === lockedWorkspace.id && directory === lockedWorkspace.directory)) &&
+    (!selected.length ||
+      (prior.current.space === space &&
+        prior.current.directory === directory)) &&
+    !!active &&
+    modelValid &&
+    !!text.trim() &&
+    (!skill || /^[\w.:/-]{1,100}$/.test(skill));
+  async function execute() {
+    if (!valid || !w || !snapshot || !navigation || lock.current || created)
+      return;
+    lock.current = true;
+    setBusy(true);
+    fail("");
+    show("");
+    let started=false;
+    try {
+      const prompt =
+        taskPrompt(text, selected, skill,english()) +
+        (office && !legacy ? (route==="external"?tr("\n优先使用已授权的第三方工具，保留原件。","\nPrefer authorized third-party tools. Keep originals."):tr("\n优先使用内置办公工具，保留原件。","\nPrefer built-in office tools. Keep originals.")) : "") +
+        (office && legacy ? "\n\n" + (route==="external"?externalInstruction+"\n\n"+externalOfficeInstruction:workInstruction+"\n\n"+officeInstruction) : "");
+      const config = { provider: provider + "/" + model };
+      const handle = api.workspaces.ref(w);
+      const current = await handle.refresh();
+      if (
+        !current?.workspaceDirectory ||
+        current.workspaceDirectory !== snapshot.directory
+      )
+        throw Error(tr("文件夹已变化","Folder changed"));
+      if(continuation&&selected.some(item=>item.path===continuation.path)){
+        const file=await verify({workspace:w.id,path:continuation.path,op:"check",expected:continuation.version}).catch(()=>null);
+        if(file?.status!=="ready"){fail(tr("未发送。文件已变化或无法核对，请重新审阅。","Not sent. The file changed or could not be verified. Review it again."));return}
+      }
+      for(const m of planDraft?.materials??[]){
+        if(!selected.some(x=>x.path===m.path))continue;
+        const check=await verify({workspace:w.id,path:m.path,expected:m.version,op:"check"}).catch(()=>null);
+        if(check?.status!=="ready"){fail(tr("材料已变化，请返回任务重新选择。","The reference changed. Return to the task to select it again."));return}
+      }
+      const signature = JSON.stringify([
+        w.id,
+        current.workspaceDirectory,
+        config,
+        prompt,
+      ]);
+      if (attempt.current?.signature !== signature)
+        attempt.current = { signature, key: creationKey() };
+      const agent = await handle.agents.create({
+        config,
+        prompt,
+        ...(office ? { metadata: { "folio.office": true, "folio.route":route, "folio.guide":legacy?0:1 } } : {}),
+        idempotencyKey: attempt.current.key,
+        title: text.trim().replace(/\s+/g, " ").slice(0, 60),
+      });
+      started=true;markRecovered(false);
+      sentDraft(draft,text);
+      setCreated(agent.id);
+      await planDraft?.created(agent.id);
+      navigation.openAgent({ agentId: agent.id, serverId: host.id });
+    } catch(e) {
+      fail(started?tr("任务已创建，请点击打开对话，勿重复发送。","Task created. Open chat without resending."):startupAdvice(e));
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  function reset() {
+    manual.current = false;
+    if (validDefault(pref, providers)) {
+      setProvider(pref!.provider);
+      setModel(pref!.model);
+    } else {
+      setProvider("");
+      setModel("");
+    }
+    saveDraft(draft,"");
+    type("");
+    pick([]);
+    setSkill("");
+    setOffice(false);setLegacy(false);setAdvanced(false);
+    setRoute("builtin");
+    setCreated("");
+    fail("");
+    attempt.current = undefined;
+  }
+  const toggle = (key: string) => show(menu === key ? "" : key);
+  const inlineAgent=banner&&!compact&&spaces.length===1&&!!active&&modelValid;
+  const agentButton=btn(
+            active ? tr("助手 · ","Agent · ") + (active.label || provider) : tr("选择助手","Choose agent"),
+            () => toggle("provider"),
+            loading || !!created,
+          );
+  return (
+    <View style={{ marginTop:banner?4:0,marginBottom: banner?14:36, gap: 10 }}>
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: focused?(v.light?"#8db8a8":v.emphasis):v.line,
+          borderRadius: 21,
+          shadowColor:"#193a36",shadowOpacity:0.055,shadowRadius:22,shadowOffset:{width:0,height:5},
+          backgroundColor: c.surface0,
+          padding: compact?15:19,
+          gap: 11,
+        }}
+      >
+        <TextInput
+          ref={input} accessibilityLabel={tr("办公任务","Task prompt")}
+          placeholder={tr("描述任务，或添加文件一起讨论…","Describe a task or attach files to discuss…")} onFocus={()=>focus(true)} onBlur={()=>focus(false)}
+          placeholderTextColor={c.foregroundMuted}
+          multiline
+          value={text}
+          onChangeText={value=>{markRecovered(false);type(value);saveDraft(draft,value)}}
+          maxLength={12000}
+          editable={!busy && !created}
+          style={{
+            ...(focusId?{outlineWidth:0}:{}),
+            fontSize:Math.max(16,theme.fontSize?.content??15),
+            minHeight: compact?76:82,lineHeight:Math.ceil(Math.max(16,theme.fontSize?.content??15)*1.65),
+            color: c.foreground,
+            textAlignVertical: "top",
+          }}
+        />
+        {recovered&&!created&&!!text&&<Text accessibilityLiveRegion="polite" style={{...muted,color:v.muted}}>{tr("已恢复草稿文字。请重新核对附件与文件权限。","Draft text restored. Check attachments and file access again.")}</Text>}
+        {!!selected.length && (
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            {selected.map((r) => (
+              <Pressable
+                key={r.path}
+                accessibilityRole="button"
+                accessibilityLabel={tr("移除 ","Remove ") + r.path}
+                disabled={busy || !!created}
+                onPress={() => pick((v) => v.filter((x) => x.path !== r.path))}
+                style={{...chip,maxWidth:"100%",flexDirection:"row",alignItems:"center",gap:7,backgroundColor:c.surface0,borderWidth:1,borderColor:v.line,paddingVertical:5}}
+              >
+                <FileMark path={r.path} theme={theme} compact/>
+                <Text numberOfLines={1} style={{ color:v.emphasis, fontSize:uiSize(theme,13),flexShrink:1 }}>
+                  {r.path}
+                </Text><Icon name="X" size={14} color={v.emphasis}/>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 6,
+            flexWrap: "wrap",
+            alignItems: "center",
+            paddingTop:6,
+          }}
+        >
+          {btn(tr("添加文件","Add files"), () => toggle("files"), !w || !!created)}
+          {!!skill && btn(tr("技能 · ","Skill · ")+skill,()=>toggle("skill"),!!created)}
+          <Pressable accessibilityRole="checkbox" accessibilityLabel={tr("处理文件","File access")} accessibilityState={{checked:office}} disabled={busy||!!created} onPress={()=>setOffice(!office)}
+            style={{flexDirection:"row",alignItems:"center",paddingVertical:9,paddingHorizontal:compact?4:10,gap:6,borderRadius:9,backgroundColor:office?v.soft:"transparent"}}>
+            <Icon name={office?"SquareCheck":"Square"} size={15} color={office?v.emphasis:c.foregroundMuted}/>
+            <Text style={{fontSize:uiSize(theme,13),color:office?v.emphasis:c.foreground}}>{tr("允许处理文件","Allow file access")}</Text>
+          </Pressable>
+          {inlineAgent&&agentButton}
+          {!compact&&active&&modelValid&&btn(tr("模型 · ","Model · ")+(options.find(m=>m.id===model)?.label||model),()=>toggle("model"),!!created)}
+          <View style={{flexGrow:1}}/>
+          {created ? (
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {btn(tr("打开对话","Open chat"), () =>
+                navigation?.openAgent({ agentId: created, serverId: host.id }),
+              )}
+              {btn(tr("新任务","New task"), reset, false, true)}
+            </View>
+          ) : (
+            btn(
+              busy ? tr("正在创建…","Creating…") : tr("执行任务","Run task"),
+              () => void execute(),
+              !valid || !navigation,
+              true,
+            )
+          )}
+        </View>
+        {office && (
+          <View style={{gap:6}}>
+            <Pressable accessibilityRole="button" accessibilityState={{expanded:advanced}} onPress={()=>setAdvanced(!advanced)} style={{flexDirection:"row",alignItems:"center",gap:8,paddingVertical:6}}>
+              <Text style={{...muted,flex:1}}>{tr("请求启用办公工具，实际可用范围由助手和主机决定。","Request office tools. Availability depends on the agent and host.")}</Text>
+              <Text style={muted}>{advanced?tr("收起","Collapse"):legacy?tr("兼容模式","Compatibility mode"):route==="external"?tr("第三方优先","Prefer plugins"):tr("选项","Options")}</Text>
+              <Icon name={advanced?"ChevronUp":"ChevronDown"} size={14} color={c.foregroundMuted}/>
+            </Pressable>
+            {advanced&&<><View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+              {btn(tr("内置优先","Prefer built-in"),()=>setRoute("builtin"),!!created,route==="builtin")}
+              {btn(tr("第三方优先","Prefer plugins"),()=>setRoute("external"),!!created,route==="external")}
+            </View>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{checked:legacy}} onPress={()=>setLegacy(!legacy)} disabled={!!created||busy} style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:4}}>
+              <Icon name={legacy?"SquareCheck":"Square"} size={15} color={c.foregroundMuted}/>
+              <Text style={muted}>{tr("兼容模式 · 将完整工具说明放入消息（仅旧助手需要）","Compatibility · Include full tool instructions for older agents")}</Text>
+            </Pressable>
+            <Text style={muted}>{route==="external"?tr("第三方工具优先，内置工具后备。","Use plugins first, then built-in tools."):tr("内置检索、读取与 Office 生成优先。","Prefer built-in search, reading and Office tools.")} {tr("仅按已授予的权限访问当前文件夹。","Use only granted permissions in this folder.")}</Text></>}
+          </View>
+        )}
+        {menu === "workspace" && (
+          <View style={{ gap: 5 }}>
+            {spaces.length ? (
+              spaces.map((s) => (
+                <Pressable
+                  key={s.key}
+                  accessibilityRole="button"
+                  onPress={() => switchSpace(s.id)}
+                  style={{
+                    ...chip,
+                    backgroundColor:
+                      s.id === space ? c.surface2 : "transparent",
+                  }}
+                >
+                  <WorkspaceName refValue={s} theme={theme} />
+                </Pressable>
+              ))
+            ) : (
+              <Text style={muted}>{tr("请用侧栏的「＋」打开工作文件夹。","Open a folder with + in the sidebar.")}</Text>
+            )}
+          </View>
+        )}
+        {menu==="provider" && active && <View style={{gap:6}}>
+          {btn(modelValid?tr("模型 · ","Model · ")+(options.find(m=>m.id===model)?.label||model):tr("选择模型","Choose model"),()=>toggle("model"),!!created)}
+          <Text style={muted}>{tr("切换助手","Switch agent")}</Text>
+        </View>}
+        {menu === "provider" && (
+          <View style={{ gap: 5 }}>
+            {validDefault(pref, providers) &&
+              btn(tr("使用默认模型","Use default model"), () => {
+                manual.current = false;
+                setProvider(pref!.provider);
+                setModel(pref!.model);
+                show("");
+              })}
+            {ready.map((p) => (
+              <Pressable
+                key={p.provider}
+                accessibilityRole="button"
+                onPress={() => {
+                  manual.current = true;
+                  setProvider(p.provider);
+                  const m = models(p);
+                  setModel(
+                    (
+                      m.find((a) => a.isDefault) ??
+                      (m.length === 1 ? m[0] : undefined)
+                    )?.id ?? "",
+                  );
+                  show(m.length === 1 ? "" : "model");
+                }}
+                style={chip}
+              >
+                <Text style={{ color: c.foreground }}>
+                  {p.label || p.provider}
+                </Text>
+              </Pressable>
+            ))}
+            {!ready.length && (
+              <Text style={muted}>
+                {tr("暂无就绪助手，请在 Paseo 设置中启用并配置登录。","Enable an agent and sign in via Paseo settings.")}</Text>
+            )}
+            {btn(tr("技能（可选）","Skill (optional)"),()=>toggle("skill"),!!created)}
+            {btn(tr("重新检测","Check again"), () => refresh((v) => v + 1), loading)}
+          </View>
+        )}
+        {menu === "model" && (
+          <ScrollView
+            nestedScrollEnabled
+            style={{ maxHeight: 220 }}
+            contentContainerStyle={{ gap: 4 }}
+          >
+            {options.map((m) => (
+              <Pressable
+                key={m.id}
+                accessibilityRole="button"
+                onPress={() => {
+                  manual.current = true;
+                  setModel(m.id);
+                  show("");
+                }}
+                style={{
+                  ...chip,
+                  backgroundColor: model === m.id ? c.surface2 : c.surface1,
+                }}
+              >
+                <Text style={{ color: c.foreground }}>{m.label || m.id}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+        {menu === "skill" && (
+          <View style={{ gap: 5 }}>
+            <Text style={muted}>
+              {tr("输入助手已安装的技能名，作为执行偏好。实际加载由助手决定。","Enter an installed skill as a preference. The agent controls loading.")}</Text>
+            <TextInput
+              value={skill}
+              onChangeText={setSkill}
+              placeholder={tr("技能名称（可留空）","Skill name (optional)")}
+              placeholderTextColor={c.foregroundMuted}
+              maxLength={100}
+              style={{ ...chip, color: c.foreground }}
+            />
+            {btn(tr("完成","Done"),()=>show(""))}
+          </View>
+        )}
+        {menu === "files" && (
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              <TextInput
+                accessibilityLabel={tr("查找任务资料","Find files")}
+                value={query}
+                onChangeText={(v) => {
+                  ++serial.current;
+                  setQuery(v);
+                  setResult(undefined);
+                  setSearching(false);
+                }}
+                placeholder={tr("在当前文件夹搜索文件名或正文","Search names or content in this folder")}
+                placeholderTextColor={c.foregroundMuted}
+                maxLength={100}
+                onSubmitEditing={() => void search()}
+                style={{ ...chip, fontSize:uiSize(theme,14), flex: 1, minWidth: 0, color: c.foreground }}
+              />
+              {btn(
+                searching ? tr("搜索中","Searching") : tr("查找","Find"),
+                () => void search(),
+                searching || !query.trim(),
+              )}
+            </View>
+            {!!searchError && <Text style={muted}>{searchError}</Text>}
+            {result && (
+              <Text style={muted}>
+                {tr("找到","Found")}{result.hits.length} {tr("份","files")}{result.partial ? tr(" · 已达扫描上限"," · Scan limit reached") : ""}
+                {result.skipped ? tr(" · 有文件未完整解析"," · Partial results") : ""}
+              </Text>
+            )}
+            <ScrollView
+              nestedScrollEnabled
+              style={{ maxHeight: 220 }}
+              contentContainerStyle={{ gap: 5 }}
+            >
+              {result?.hits.map((r) => {
+                const checked = selected.some((x) => x.path === r.path);
+                return (
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked }}
+                    key={r.path}
+                    disabled={!checked && selected.length >= 8}
+                    onPress={() =>
+                      pick((v) =>
+                        checked
+                          ? v.filter((x) => x.path !== r.path)
+                          : [...v, r],
+                      )
+                    }
+                    style={chip}
+                  >
+                    <Text style={{ fontSize:uiSize(theme,15), color: c.foreground, fontWeight: "500" }}>
+                      {checked ? "✓ " : "＋ "}
+                      {r.path}
+                    </Text>
+                    <Text numberOfLines={2} style={muted}>
+                      {place(r.location)} · {r.excerpt}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Text style={muted}>
+              {tr("可选 8 份资料。原文件保留在当前文件夹。","Select up to 8 files. Originals stay here.")}</Text>
+            {btn(tr("完成选择","Done"), () => show(""))}
+          </View>
+        )}
+        {(!!selected.length||!!lockedWorkspace||!spaces.length)&&<Text style={muted}>{!spaces.length?tr("点击下方「选择文件夹」查看如何添加文件夹。","Choose Select folder below for instructions."):lockedWorkspace?tr("新对话将收到所选资料路径，不继承原对话或授权。","Only selected references are included. Chat history and permissions stay separate."):tr("发送时将附上所选资料的路径和摘录。","Selected file paths and excerpts will be included.")}</Text>}
+        {!!text.trim()&&!loading&&!created&&!menu&&!!spaces.length&&(!w||ready.length>0&&!catalogError&&(!active||!modelValid)&&(manual.current||!pref||validDefault(pref,providers)))&&<Text style={muted}>{!w?tr("请选择存放资料的文件夹。","Choose a folder for your files."):!active?tr("请在下方选择一个助手。","Choose an agent below."):tr("请为这个助手选择模型。","Choose a model for this agent.")}</Text>}
+        {!loading&&!created&&!menu&&(catalogError||!ready.length||(!manual.current&&!!pref&&!validDefault(pref,providers)))&&<View style={{flexDirection:"row",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <Text accessibilityLiveRegion="polite" style={{...muted,flexGrow:1,flexBasis:195,color:v.muted}}>{catalogError?tr("无法读取助手列表，草稿已保留。","Agent list unavailable. Draft kept."):!ready.length?tr("暂无可用模型，可先浏览文件。","No models available. You can still browse files."):tr("默认模型暂不可用，请手动选择。","Default unavailable. Choose a model manually.")}</Text>
+          {btn(tr("重新检测","Check again"),()=>refresh(x=>x+1))}
+        </View>}
+        {!!error && (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{ ...muted, color:v.light?"#93421F":"#FFC591" }}
+          >
+            {error}
+          </Text>
+        )}
+      </View>
+        {!inlineAgent&&<View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:6,marginBottom:2,justifyContent:"space-between"}}>
+          {!(banner&&spaces.length===1)&&btn(
+            snapshot
+              ? tr("工作区 · ","Workspace · ") + (snapshot.title || snapshot.name || space)
+              : tr("选择文件夹","Choose folder"),
+            () => toggle("workspace"),
+            !!created || !!lockedWorkspace || spaces.length===1,
+          )}
+          {agentButton}
+          {active&&!modelValid&&menu!=="provider"&&btn(
+            tr("选择模型","Choose model"),
+            () => toggle("model"),
+            !active || !!created,
+          )}
+          {loading && <Text style={muted}>{tr("检测助手中…","Checking agents…")}</Text>}
+        </View>}
+
+      {banner&&!text&&!busy&&!created&&<View style={{flexDirection:"row",justifyContent:"center",flexWrap:"wrap",gap:8}}>
+       {[[tr("整理要点","Summarize"),tr("请整理以下内容，提炼要点、结论和待确认事项。","Summarize the following, including key points, conclusions and open questions.")],[tr("对比文件","Compare files"),tr("请对比所选文件，列出主要差异、影响和对应位置。","Compare the selected files. List the differences, their impact and source locations.")],[tr("起草内容","Draft"),tr("请根据以下目标、读者和要求起草初稿。","Write a first draft for the following goal, audience and requirements.")],[tr("拆分任务","Plan steps"),tr("请将以下目标拆分为可执行的步骤，列出依赖关系和完成标准。","Break this goal into steps, dependencies and acceptance criteria.")]].map(([name,prompt])=>
+        <Pressable key={name} accessibilityRole="button" accessibilityLabel={name} onPress={()=>{const value=prompt+"\n";type(value);saveDraft(draft,value);input.current?.focus()}} style={{minHeight:44,paddingHorizontal:16,paddingVertical:10,justifyContent:"center",backgroundColor:c.surface0,borderRadius:22,borderColor:v.line,borderWidth:1}}>
+         <Text style={{fontSize:uiSize(theme,14),color:v.emphasis}}>{name}</Text>
+        </Pressable>)}
+      </View>}
+    </View>
+  );
+}

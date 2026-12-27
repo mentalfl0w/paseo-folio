@@ -1,0 +1,35 @@
+const assert = require('node:assert/strict');
+const {buildSync}=require('esbuild');
+const out=buildSync({entryPoints:['client/tasks.tsx'],bundle:true,packages:'external',write:false,format:'cjs',jsx:'transform'});
+const mod={exports:{}};
+let current, draft='';
+const composer={prompt:'原文',setPrompt:v=>draft=v,focus:async()=>{}};
+const sdk={jsx:(tag,props)=>({props,children:props.children}),jsxs:(tag,props)=>({props,children:props.children}),useAgent:()=>current,useComposers:()=>[composer]};
+const react={useSyncExternalStore:(_,read)=>read(),createElement:(tag,props,...children)=>({props,children})};
+new Function('module','require',out.outputFiles[0].text)(mod,id=>id==='react'?react:id==='zod'?require('zod'):id==='@getpaseo/plugin'?{defineRpc:x=>x}:sdk);
+const {Insert,stage}=mod.exports;
+function view(host,ws,agentWs=ws){
+ current={hostId:host,workspaceId:agentWs};
+ return Insert({host:{id:host},workspaceId:ws,agentId:'agent',theme:{colors:{}}});
+}
+stage('h','a',{text:'A'});
+assert.equal(view('h','b'),null);
+assert.equal(view('other','a'),null);
+assert.equal(view('h','a','b'),null);
+const stale=view('h','a');
+stage('h','b',{text:'B'});
+stage('h','a',{text:'new'});
+stale.children.find(child=>child?.props?.accessibilityLabel==="取消引用").props.onPress();
+stale.children[0].props.onPress();
+assert.equal(draft,'');
+view('h','a').children[0].props.onPress();
+assert.equal(draft,'原文\n\nnew');
+assert.equal(view('h','a'),null);
+view('h','b').children[0].props.onPress();
+assert.equal(draft,'原文\n\nB');
+console.log('isolation passed');
+stage('h','a',{target:'other',text:'private'});
+assert.equal(view('h','a'),null);
+stage('h','a',{target:'agent',text:'task'});
+view('h','a').children[0].props.onPress();
+assert.equal(draft,'原文\n\ntask');

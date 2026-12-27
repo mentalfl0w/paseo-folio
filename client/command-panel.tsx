@@ -1,0 +1,75 @@
+import {english,tr} from "./lang";
+import React,{useEffect,useState} from "react";
+import {Text,View,Pressable,ScrollView,TextInput} from "react-native";
+import {usePaseo,useAgent,useComposers,type PluginComposerPillPopoverProps} from "@getpaseo/plugin/client";
+import {appendDraft,choices,commandDraft,localizedTemplates,templateText,type Entry} from "./commands";
+import {palette} from "./visual";
+
+export function CommandPanel({pop,skills,back}:{pop:PluginComposerPillPopoverProps;skills:boolean;back:()=>void}){
+ const api=usePaseo(),a=useAgent(pop.agentId),cs=useComposers({agentId:pop.agentId});
+ const [query,search]=useState(""),[arg,edit]=useState(""),[items,set]=useState<Entry[]>([]);
+ const [chosen,select]=useState<Entry>(),[state,status]=useState(""),[rev,reload]=useState(0);
+ const [warning,warn]=useState("");
+ const ui=Math.max(16,pop.theme.fontSize?.base??14),c=pop.theme.colors,v=palette(c);
+ const provider=a?.provider,valid=a?.hostId===pop.host.id&&a?.workspaceId===pop.workspaceId;
+ const composer=valid&&cs.length===1?cs[0]:undefined;
+ useEffect(()=>{
+  if(!skills)return;
+  if(!valid){set([]);select(undefined);status(tr("请重新打开目标会话。","Reopen the target chat."));return}
+  let live=true;set([]);select(undefined);status(tr("正在读取本次会话…","Loading session…"));
+  const unavailable=()=>{if(live)status(tr("暂时无法获取命令。仍可使用办公模板。","Commands unavailable. Templates still work."))};
+  const timer=setTimeout(()=>{unavailable();live=false},10000);
+  void (async()=>{
+    const handle=api.agents.ref(pop.agentId);
+    if(typeof handle.commands!=="function")return unavailable();
+    const r=await handle.commands();
+    if(!live)return;
+    if(r.error)return unavailable();
+    const list=choices(r.commands);
+    set(list);status(list.length?"":tr("当前助手没有报告可用技能或命令。","No skills or commands reported by this agent."));
+  })().catch(unavailable).finally(()=>clearTimeout(timer));
+  return ()=>{live=false;clearTimeout(timer)};
+ },[skills,valid,provider,rev,pop.agentId,api]);
+ const field={fontSize:ui,lineHeight:ui*1.5,color:v.ink,backgroundColor:v.canvas,borderRadius:10,padding:10,minHeight:46};
+ function button(label:string,action:()=>void,sub="",primary=false,key=label){
+  return <Pressable key={key} accessibilityRole="button" accessibilityLabel={label} onPress={action}
+   style={({pressed})=>({minHeight:46,justifyContent:"center",padding:9,borderRadius:9,backgroundColor:primary?v.accent:pressed?v.soft:"transparent"})}>
+   <Text style={{fontSize:ui,lineHeight:ui*1.45,color:primary?v.onAccent:v.emphasis,fontWeight:"600"}}>{label}</Text>
+   {!!sub&&<Text style={{fontSize:ui-1,lineHeight:ui*1.45,color:c.foregroundMuted}} numberOfLines={2}>{sub}</Text>}
+  </Pressable>
+ }
+ const templates=localizedTemplates(english());
+ const built=templates.find(t=>t.name===chosen?.name);
+ const filtered=items.filter(t=>(t.name+" "+(t.description||"")).toLowerCase().includes(query.trim().toLowerCase()));
+ const draft=composer?.prompt??"";
+ let preview="",error="";
+ if(chosen)try{
+   preview=skills?commandDraft(chosen.name,arg,draft):appendDraft(draft,templateText(built!,arg,english()));
+ }catch(e){error=String((e as Error).message)}
+ const apply=()=>{
+   if(!composer||!chosen||!preview||error||composer.prompt!==draft||composer.agent.provider!==provider)
+    return warn(tr("对话或草稿有变化，请重新打开工具。","The chat or draft changed. Reopen tools."));
+   if(draft.trimStart().startsWith("/"))return warn(tr("草稿里已有命令，请先处理原命令。","Finish the existing command first."));
+   try{composer.setPrompt(preview);pop.close();void composer.focus().catch(()=>{})}catch{warn(tr("未能写入草稿，请重新打开工具。","Could not insert text. Reopen tools."))}
+ };
+ return <View style={{width:326,maxWidth:"100%",padding:10,gap:5}}>
+   {button(chosen?tr("返回列表","Back to list"):tr("返回工具","Back to tools"),()=>{if(!chosen)return back();select(undefined);edit("");warn("")})}
+   <Text style={{fontWeight:"600",fontSize:ui+1,color:v.ink}}>{chosen?(skills?"/"+chosen.name:built?.title):skills?tr("技能与命令 · ","Skills and commands · ")+(provider??tr("当前助手","Current agent")):tr("办公模板","Templates")}</Text>
+   {!chosen&&skills&&<TextInput accessibilityLabel={tr("搜索技能与命令","Search skills and commands")} placeholder={tr("输入名称或关键词","Name or keyword")} placeholderTextColor={c.foregroundMuted} style={field} value={query} onChangeText={search}/>}
+   <ScrollView keyboardShouldPersistTaps="handled" style={{maxHeight:chosen?232:265}} contentContainerStyle={{gap:4}}>
+    {chosen?<View style={{gap:8}}>
+     {!!chosen.description&&<Text style={{fontSize:ui,color:v.ink}}>{chosen.description}</Text>}
+     <TextInput accessibilityLabel={tr("填写要求","Instructions")} value={arg} onChangeText={edit} multiline maxLength={4000} style={{...field,maxHeight:95}} placeholderTextColor={c.foregroundMuted}
+       placeholder={chosen.argumentHint||(chosen.name==="folio-compare"?tr("两个标题用空格隔开，含空格时加英文引号","Separate titles with a space. Quote multi-word titles."):tr("补充要求（可选）","Extra instructions (optional)"))}/>
+     <Text selectable style={{fontSize:ui,color:v.ink,lineHeight:ui*1.55}}>{error||preview}</Text>
+    </View>:skills?<>
+     {!!state&&<Text accessibilityLiveRegion="polite" style={{fontSize:ui,color:c.foregroundMuted}}>{state}</Text>}
+     {!state&&!filtered.length&&<Text style={{fontSize:ui,color:v.ink}}>{tr("没有匹配项","No matches")}</Text>}
+     {filtered.map(t=>button((t.kind==="skill"?tr("技能","Skill"):t.kind==="command"?tr("命令","Command"):tr("会话项","Session"))+" /"+t.name,()=>select(t),t.description,false,JSON.stringify([t.kind,t.name])))}
+     {button(tr("刷新列表","Refresh"),()=>reload(r=>r+1))}
+    </>:templates.map(t=>button(t.title,()=>select({name:t.name}),"/"+t.name))}
+   </ScrollView>
+   <Text accessibilityLiveRegion="polite" style={{fontSize:ui-1,lineHeight:ui*1.45,color:c.foregroundMuted}}>{warning||(chosen?skills?tr("命令放在草稿开头。确认后在输入框发送。","Commands go first. Review and send from the composer."):tr("保留原草稿和引用，发送前可修改。","Draft and quotes preserved. Edit before sending."):skills?tr("仅显示当前助手报告的项目。","Only options reported by this agent appear here."):tr("也可在空白输入框输入对应命令。","You can also type a command in an empty composer."))}</Text>
+   {chosen&&button(tr("放入输入框","Insert into chat"),apply,"",true)}
+ </View>
+}

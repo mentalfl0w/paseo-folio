@@ -1,0 +1,11 @@
+import type {OfficeSpec} from "../shared/office-task";
+export function execute(spec:OfficeSpec,bytes?:Uint8Array):Promise<Uint8Array>;
+import type {SheetValueEdit} from "../shared/sheet-edit";
+export function executeSheetValues(edits:SheetValueEdit[],bytes:Uint8Array):Promise<Uint8Array>;
+import type {WordEdit} from "../shared/word-review";
+export function executeWordCopy(edits:WordEdit[],bytes:Uint8Array):Promise<Uint8Array>;
+export function validateFreeWord(bytes: Uint8Array): Promise<void>;
+export function inspectFreeSheet(bytes:Uint8Array):Promise<{info:{name:string}}[]>;
+export function inspectFreePresentation(bytes:Uint8Array):Promise<{parts:Map<string,Uint8Array>;slides:number;shapes:number}>;
+export function verifyPresentationCopy(source:Uint8Array,output:Uint8Array):Promise<Uint8Array>;
+export function executeMerge(ext:string,changes:import("../shared/version-diff").Change[],bytes:Uint8Array,proposal:Uint8Array):Promise<Uint8Array>;

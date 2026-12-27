@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict");
+const mod={exports:{}};
+new Function("module",require("esbuild").buildSync({entryPoints:["shared/lineage.ts"],write:false,bundle:true,format:"cjs"}).outputFiles[0].text)(mod);
+const {revisionChains}=mod.exports;
+const hash=n=>String(n).repeat(64);
+const a={agent:"agent",path:"first.docx",origin:"writes",source:{turn:1,inputs:[],parent:null},receipt:{sha256:hash(1),sourceSha256:null,size:100},at:1};
+const b={path:"manual.docx",source:a.path,sha256:hash(2),sourceSha256:hash(1),size:120,mode:"free",at:2};
+const c={agent:"agent",path:"final.docx",origin:"writes",source:{turn:5,inputs:[b.path],parent:b.path},receipt:{sha256:hash(3),sourceSha256:hash(2),size:130},at:3};
+const meta={"folio.result.agent:first.docx:1":a,"folio.copy.manual.docx":b,"folio.result.agent:final.docx:5":c};
+assert.deepEqual(revisionChains(meta).map(x=>x.map(r=>r.path)),[[a.path,b.path,c.path]]);
+assert.deepEqual(revisionChains({...meta,"folio.result.agent:final.docx:5":{...c,receipt:{...c.receipt,sourceSha256:hash(4)}}}).map(x=>x.map(r=>r.path)),[[a.path,b.path]]);
+assert.equal(revisionChains({"folio.result.agent:first.docx:1":{...a,receipt:undefined},"folio.copy.manual.docx":b}).length,0);
+assert.deepEqual(revisionChains({...meta,"folio.result.agent:wrong.docx:5":c}).map(x=>x.map(r=>r.path)),[[a.path,b.path,c.path]]);
+console.log("write-time version chain: exact hash, direct source, legacy and malformed receipts refused");

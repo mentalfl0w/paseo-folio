@@ -1,0 +1,11 @@
+const {buildSync}=require("esbuild"),assert=require("node:assert/strict");
+const m={exports:{}};
+new Function("module",buildSync({entryPoints:["client/drafts.ts"],bundle:true,format:"cjs",write:false}).outputFiles[0].text)(m);
+const {draftId,saveDraft,readDraft,sentDraft}=m.exports;
+const a=draftId("host","1"),b=draftId("host","2"),c=draftId("host2","1");
+saveDraft(a,"草稿");
+assert.equal(readDraft(b),"");assert.equal(readDraft(c),"");
+saveDraft("","无归属");assert.equal(readDraft(""),"");
+saveDraft(a,"新内容");sentDraft(a,"草稿");assert.equal(readDraft(a),"新内容");
+sentDraft(a,"新内容");assert.equal(readDraft(a),"");
+console.log("PASS isolated session drafts and stale completion");

@@ -1,0 +1,33 @@
+const {buildSync}=require("esbuild"),assert=require("node:assert/strict");
+function load(entry){
+ const m={exports:{}};
+ new Function("module",buildSync({entryPoints:[entry+".ts"],bundle:true,write:false,format:"cjs"}).outputFiles[0].text)(m);
+ return m.exports;
+}
+const store=new Map();
+global.localStorage={removeItem:k=>store.delete(k),getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+const p={index:2,path:"notes.docx",label:"摘录 · notes · 第3段",paragraph:"这里是测试段落"};
+const first=load("client/passage");
+first.rememberPassage("x",p,"原文标题");
+const second=load("client/passage");
+assert.equal(second.restorePassage("y",p.label,"原文标题"),undefined);
+const restored=second.restorePassage("x",p.label,"原文标题");
+assert.equal(restored.path,p.path);
+assert(!JSON.stringify([...store]).includes("测试段落"));
+assert(!JSON.stringify([...store]).includes("原文标题"));
+const {signature}=load("shared/anchor");
+assert.equal(restored.signature,signature(p.paragraph));
+assert.equal(second.locateParagraph(["a","b",p.paragraph,"d"].map(signature),-1,restored.signature),2);
+assert.equal(second.locateParagraph([p.paragraph,p.paragraph].map(signature),-1,restored.signature),-1);
+second.rememberPassage("x",{...p,path:"two.docx"},"原文标题");
+assert(!second.restorePassage("x",p.label,"原文标题"));
+const {deliveries,deliveryKey}=load("shared/deliveries");
+const row={path:"a.docx",stamp:"version",at:1};
+assert.deepEqual(deliveries({[deliveryKey(row.path)]:row,[deliveryKey("b.docx")]:row,[deliveryKey("../a.docx")]:{...row,path:"../a.docx"}}),[row]);
+for(let i=0;i<225;i++)second.rememberPassage("bulk",{...p,label:p.label+i},"title");
+assert.equal(second.savedSources("bulk").length,200);
+assert.equal(second.restorePassage("bulk",p.label+224,"title").path,p.path);
+assert.equal(second.restorePassage("bulk",p.label+25,"title").path,p.path);
+assert(!second.restorePassage("bulk",p.label+24,"title"));
+assert(second.clearSources("bulk"));
+assert.deepEqual(second.savedSources("bulk"),[]);

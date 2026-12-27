@@ -1,0 +1,73 @@
+{
+  "name": "@mentalfl0w/paseo-folio",
+  "version": "0.1.0-preview.1",
+  "description": "A document workspace for Paseo. Read and quote files in chat, resume tasks, and review changes across AI providers.",
+  "license": "MIT",
+  "author": "mentalfl0w",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mentalfl0w/paseo-folio.git"
+  },
+  "homepage": "https://github.com/mentalfl0w/paseo-folio#readme",
+  "bugs": {
+    "url": "https://github.com/mentalfl0w/paseo-folio/issues"
+  },
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "ai-agents",
+    "document-management",
+    "office",
+    "docx",
+    "xlsx",
+    "pptx",
+    "pdf",
+    "productivity",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  },
+  "files": [
+    "paseo-plugin.json",
+    "index.client.tsx",
+    "index.server.ts",
+    "client/",
+    "server/",
+    "shared/",
+    "brand/",
+    "notices/",
+    "README.zh-CN.md",
+    "THIRD_PARTY_NOTICES.md",
+    "docs/"
+  ],
+  "scripts": {
+    "build": "node scripts/pack.mjs",
+    "build:reader": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.mjs",
+    "check": "npm run typecheck && npm test && npm run build",
+    "prepack": "node scripts/verify.mjs",
+    "prepublishOnly": "npm run check"
+  },
+  "devDependencies": {
+    "@getpaseo/client": "0.22.4",
+    "@getpaseo/plugin": "0.22.4",
+    "@tanstack/react-query": "^5.90.11",
+    "@types/node": "^20.9.0",
+    "@types/react": "~19.2.0",
+    "docx-preview": "^0.4.1",
+    "esbuild": "^0.28.2",
+    "htmlparser2": "8.0.2",
+    "jszip": "^3.10.2",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "saxes": "5.0.1",
+    "typescript": "^5.9.3",
+    "zod": "^4.4.3"
+  }
+}

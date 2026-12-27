@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict");
+const m={exports:{}};
+new Function("module",require("esbuild").buildSync({entryPoints:["client/shelf.ts"],bundle:true,platform:"node",format:"cjs",write:false}).outputFiles[0].text)(m);
+const {pinKey,groupPrefix,shelf,resolveGroup}=m.exports;
+const paths=["a.md","folder/a.md"];
+const meta={[pinKey]:[...paths,"a.md","../outside.txt",false],[groupPrefix+"1"]:{name:"文件组",paths},[groupPrefix+"2"]:{name:"",paths},[groupPrefix+"3"]:{name:"过多",paths:Array(9).fill("a.md")},other:{name:"other",paths}};
+assert.deepEqual(shelf(meta),{pins:paths,groups:[{key:groupPrefix+"1",name:"文件组",items:paths}]});
+assert.deepEqual(resolveGroup(paths,["a.md"]),{found:["a.md"],missing:["folder/a.md"]});
+assert.deepEqual(shelf({}),{pins:[],groups:[]});
+console.log("PASS library pins, group validation and unavailable paths");
