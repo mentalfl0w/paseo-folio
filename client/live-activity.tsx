@@ -23,21 +23,21 @@ export function LiveActivity({theme,run,permission}:Props){
  const {done,summary}=receipts(run);
  const active=run?.steps.find(s=>s.state==="running");
  const hint=permission||active?status.hint:summary;
- return <View testID="folio-live" style={{marginHorizontal:8,marginVertical:14,gap:12,maxWidth:760}}>
-   <View style={{flexDirection:"row",gap:12,alignItems:"center"}}>
-    <View style={{padding:9,borderRadius:18,backgroundColor:permission?c.surface2:v.soft}}>
-     <Icon name={permission?"CircleHelp":active?.kind==="read"?"BookOpen":active?.kind==="search"?"Search":active?.kind==="write"?"FileText":"Sparkles"} size={18} color={permission?c.statusWarning:v.emphasis}/>
+ return <View testID="folio-live" style={{marginVertical:4,gap:8,maxWidth:820}}>
+   <View style={{flexDirection:"row",gap:8,alignItems:"center",minHeight:44}}>
+    <View style={{padding:5,borderRadius:12,backgroundColor:permission?c.surface2:"transparent"}}>
+     <Icon name={permission?"CircleHelp":active?.kind==="read"?"BookOpen":active?.kind==="search"?"Search":active?.kind==="write"?"FileText":"Sparkles"} size={16} color={permission?c.statusWarning:v.emphasis}/>
     </View>
     <View accessibilityLiveRegion="polite" style={{flex:1,gap:5}}>
      <View style={{flexDirection:"row",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-      <Text style={{fontWeight:"600",fontSize:uiSize(theme,16),color:v.ink}}>{status.title}</Text>
+      <Text style={{fontWeight:"500",fontSize:uiSize(theme,14),color:v.ink}}>{status.title}</Text>
       {!permission&&typeof document!=="undefined"&&React.createElement("span",{className:"folio-activity","aria-hidden":true,style:{color:v.emphasis}},
        React.createElement("style",null,motion),...[0,1,2].map(i=>React.createElement("i",{key:i})))}
      </View>
      {!!hint&&<Text numberOfLines={2} style={{fontSize:uiSize(theme,13),lineHeight:leading(theme,19),color:c.foregroundMuted}}>{hint}</Text>}
     </View>
     {!!done.length&&<Pressable accessibilityRole="button" accessibilityLabel={tr("处理记录","Activity")} accessibilityState={{expanded:open}} onPress={()=>toggle(!open)}
-     style={{paddingVertical:9,flexDirection:"row",alignItems:"center",gap:5}}>
+     style={{minHeight:44,paddingHorizontal:6,flexDirection:"row",alignItems:"center",gap:5}}>
      <Text style={{fontSize:uiSize(theme,13),color:v.emphasis}}>{open?tr("收起","Collapse"):tr("查看过程","View activity")}</Text>
      <Icon name={open?"ChevronUp":"ChevronDown"} size={14} color={v.emphasis}/>
     </Pressable>}

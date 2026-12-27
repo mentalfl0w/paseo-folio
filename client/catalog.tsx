@@ -125,7 +125,7 @@ function Files({id,host,navigation,theme,small,term,lock}:Props&{id:string;lock:
      <Pressable accessibilityRole="button" accessibilityLabel={tr("打开资料 ","Open file ")+path} style={{flex:1,minHeight:44,flexDirection:"row",alignItems:"center",gap:small?7:12}} onPress={()=>open(path)}>
       <FileMark compact path={path} theme={theme}/>
       <View style={{flex:1,minWidth:0,gap:3}}><Text numberOfLines={2} style={{color:v.ink,fontWeight:"500",fontSize:uiSize(theme,15)}}>{path.slice(i+1)}</Text>
-       {(small||i>=0)&&<Text numberOfLines={2} style={{color:c.foregroundMuted,fontSize:uiSize(theme,12)}}>{[small&&title,i>=0&&path.slice(0,i),small&&fileDescription(path)].filter(Boolean).join("  ·  ")}</Text>}
+       <Text numberOfLines={2} style={{color:c.foregroundMuted,fontSize:uiSize(theme,13)}}>{(workspaceLabel(w)||tr("工作区","Workspace"))+"/"+path.slice(0,i+1)}{small?"  ·  "+title+"  ·  "+fileDescription(path):""}</Text>
       </View>
       {!small&&<><Text style={{width:uiSize(theme,13)*10,color:v.muted,fontSize:uiSize(theme,13)}}>{fileDescription(path)}</Text>
        <Text style={{width:uiSize(theme,13)*8,color:v.muted,fontSize:uiSize(theme,13)}}>{title}</Text></>}

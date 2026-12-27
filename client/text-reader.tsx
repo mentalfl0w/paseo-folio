@@ -7,7 +7,7 @@ import {excerpt,sourceId} from "../shared/excerpt";
 import {Backups} from "./protection-panel";
 import {attachmentKey,addQuote,draftId} from "./drafts";
 import {chatTabs,listen,locateParagraph,rememberPassage} from "./passage";
-import {tr} from "./lang";
+import {english,tr} from "./lang";
 
 type Props=PluginWorkspacePanelProps<{path:string;lineStart?:number}>&{file:PluginFile;path:string};
 export function TextReader(props:Props){
@@ -101,7 +101,7 @@ export function TextReader(props:Props){
      }else{
        const target=chatTabs(layout.get(),true).find(t=>t.tabId===chat?.tabId&&t.id===agentId);
        if(!target||!agentId||agent?.workspaceId!==workspaceId||agent.hostId!==host.id||composers.length!==1)throw Error();
-       const id=crypto.randomUUID(),base=excerpt(text,id,location.origin+location.pathname);
+       const id=crypto.randomUUID(),base=excerpt(text,id,location.origin+location.pathname,english());
        if(!base)return;
        const label=tr("摘录 · ","Excerpt · ")+file.name+" · "+locationLabel+" · "+id.slice(0,8);
        composers[0].addAttachment({sourceId,item:{...base,identifier:label,text:path+" · "+locationLabel+"\n"+base.text}});

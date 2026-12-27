@@ -1,4 +1,5 @@
-import {tr} from "./lang";
+import {chatRoot} from "./chat-root";
+import {english,tr} from "./lang";
 import {excerpt,sourceId} from "../shared/excerpt";
 import {quoteDraft} from "./quote";
 import {palette} from "./visual";
@@ -11,10 +12,16 @@ type Target={addAttachment(input:{sourceId:string;item:NonNullable<ReturnType<ty
 
 // Bind the visible pane only. Never infer the destination from global focus.
 export function reading(anchor:HTMLElement|null,colors:PluginHostProps["theme"]["colors"],target:()=>Target|undefined,running:()=>boolean,ui=14){
-  const pane=anchor?.closest<HTMLElement>('[data-testid^="workspace-pane-"]');
+  const pane=chatRoot(anchor);
   if(!pane||!anchor)return;
   const doc=pane.ownerDocument,win=doc.defaultView;
   if(!win)return;
+  pane.setAttribute("data-folio-chat","");
+  const strip=anchor.closest<HTMLElement>('[data-testid="composer-track-scroll"]');
+  const resize=strip&&typeof ResizeObserver!=="undefined"?new ResizeObserver(()=>{
+    if(strip.offsetHeight)pane.style.setProperty("--folio-strip",strip.offsetHeight+10+"px");
+  }):undefined;
+  if(strip)resize?.observe(strip);
   const v=palette(colors);
   function valid(){
     return pane!.contains(anchor)&&pane!.querySelectorAll(input).length===1&&pane!.querySelectorAll(scroll).length===1;
@@ -70,7 +77,7 @@ export function reading(anchor:HTMLElement|null,colors:PluginHostProps["theme"][
     const match=selected(),composer=target();
     if(!match||!composer)return hide();
     const url=new URL(doc.URL);
-    const item=excerpt(match.text,win!.crypto.randomUUID(),url.origin+url.pathname);
+    const item=excerpt(match.text,win!.crypto.randomUUID(),url.origin+url.pathname,english());
     if(!item)return;
     try{composer.addAttachment({sourceId,item})}
     catch{composer.setPrompt(quoteDraft(match.text,composer.prompt))}
@@ -86,15 +93,18 @@ export function reading(anchor:HTMLElement|null,colors:PluginHostProps["theme"][
   let pending=0;
   const onScroll=()=>{
     const list=pane.querySelector(scroll);
-    if(!list||list.scrollHeight-list.clientHeight-list.scrollTop<42)clear();
+    if(!list||list.scrollHeight-list.clientHeight-list.scrollTop<42||!pane.querySelector(jump))clear();
     reposition();
   };
   const stream=new MutationObserver(records=>{
     if(!pane.querySelector(jump)){clear();return}
-    if(!running()||pending||pane.hasAttribute("data-folio-new"))return;
+    if(!running()||pending||pane.hasAttribute("data-folio-new")||!pane.clientHeight)return;
+    const tail=pane.querySelector(scroll)?.querySelectorAll(assistant);
+    const last=tail?.[tail.length-1];
+    if(!last)return;
     if(!records.some(r=>{
       const el=r.target.nodeType===1?r.target as Element:r.target.parentElement;
-      return el?.closest(assistant)&&(r.type==="characterData"||Array.from(r.addedNodes).some(n=>n.textContent?.trim()));
+      return el?.closest(assistant)===last&&(r.type==="characterData"||Array.from(r.addedNodes).some(n=>n.textContent?.trim()));
     }))return;
     pending=win.requestAnimationFrame(()=>{
       pending=0;
@@ -103,13 +113,14 @@ export function reading(anchor:HTMLElement|null,colors:PluginHostProps["theme"][
         pane.setAttribute("data-folio-new","");
     });
   });
-  stream.observe(pane,{subtree:true,childList:true,characterData:true});
+  stream.observe(pane.querySelector(scroll)??pane,{subtree:true,childList:true,characterData:true});
   doc.addEventListener("selectionchange",change);
   win.addEventListener("keydown",escape,true);
   pane.addEventListener("scroll",onScroll,true);
   win.addEventListener("resize",reposition);
   return ()=>{
-    stream.disconnect();clear();win.cancelAnimationFrame(pending);
+    resize?.disconnect();pane.style.removeProperty("--folio-strip");
+    stream.disconnect();pane.removeAttribute("data-folio-chat");clear();win.cancelAnimationFrame(pending);
     win.cancelAnimationFrame(frame);
     doc.removeEventListener("selectionchange",change);
     win.removeEventListener("keydown",escape,true);
@@ -122,14 +133,14 @@ export function reading(anchor:HTMLElement|null,colors:PluginHostProps["theme"][
 // Capture a visible paragraph before reflow, then correct its position once.
 // Never override a manual scroll or the host's normal bottom following.
 export function keepParagraph(anchor:HTMLElement|null){
-  const pane=anchor?.closest('[data-testid^="workspace-pane-"]');
+  const pane=chatRoot(anchor);
   const list=pane?.querySelector<HTMLElement>(scroll);
   if(!list||list.scrollHeight-list.scrollTop-list.clientHeight<60)return;
   const bounds=list.getBoundingClientRect();
   const y=bounds.top+bounds.height*.33;
   const start=list.scrollTop;
   const blocks=list.querySelectorAll<HTMLElement>('[data-testid="assistant-message"] p,[data-bctlkind="assistant_message"] [data-bcblock] > div[dir="auto"]');
-  const block=Array.from(blocks).find(el=>el.getBoundingClientRect().bottom>=y);
+  const block=Array.from(blocks).find(el=>{const rect=el.getBoundingClientRect();return rect.bottom>=y&&rect.top<bounds.bottom});
   if(!block)return;
   const top=block.getBoundingClientRect().top;
   return ()=>{

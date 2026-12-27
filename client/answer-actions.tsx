@@ -1,4 +1,4 @@
-import {tr} from "./lang";
+import {english,tr} from "./lang";
 import {readableAnswer} from "./message-text";
 import {excerpt,sourceId} from "../shared/excerpt";
 import {useComposers} from "@getpaseo/plugin/client";
@@ -57,7 +57,7 @@ export function AnswerActions({agentId,host,theme}:PluginChatFooterItemProps){
     if(!composer||composers.length!==1)return;
     try{
       if(body.length>4000){say(tr("回答较长，请选中需要的段落后引用。","Select the relevant paragraphs to quote this long reply."));return}
-      const item=excerpt(body,globalThis.crypto.randomUUID(),location.origin+location.pathname);
+      const item=excerpt(body,globalThis.crypto.randomUUID(),location.origin+location.pathname,english());
       if(item){
         composer.addAttachment({sourceId,item});
         void composer.focus().catch(()=>{});

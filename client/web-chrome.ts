@@ -31,28 +31,48 @@ export function enhanceInput(anchor:HTMLElement,colors?:PluginHostProps["theme"]
       skin=field.ownerDocument.createElement("style");
       const v=colors&&palette(colors);
       const content=size?.content??15,ui=size?.base??14;
-      const pane='[data-testid^="workspace-pane-"]:has([data-folio-input])';
+      const pane='[data-folio-chat]:has([data-folio-input])';
       const chat=pane+' [data-testid="agent-chat-scroll"]';
       const prose=chat+' [data-testid="assistant-message"]';
-      const quote='[data-folio-input] [data-testid="composer-plugin-resource-attachment-pill"]:has(svg.lucide-quote):has(button:is([aria-label*="摘录"],[aria-label*="Excerpt · "]))';
+      const pill='[data-testid="composer-plugin-resource-attachment-pill"]';
+      const labels='button:is([aria-label*="摘录"],[aria-label*="Excerpt"],[aria-label*="文件路径"],[aria-label*="File path"])';
+      const resource=pill+':has(svg.lucide-quote):has('+labels+')';
+      const withQuote=':has('+pill+' svg.lucide-quote):has('+pill+' '+labels+')';
+      const quote='[data-folio-input] '+resource;
+      const line='[data-folio-input] [data-testid="attachment-line"]'+withQuote;
       skin.textContent=`
-        [data-folio-input]:has([data-testid="composer-plugin-resource-attachment-pill"] svg.lucide-quote) textarea[data-composer-input]{margin-top:9px!important}
-        ${quote}{min-height:44px!important;max-width:100%!important;border-left:3px solid ${v?.emphasis||"currentColor"}!important;border-radius:9px!important;background:${v?.soft||"transparent"}!important}
-        ${quote} button:first-child {min-width:0!important;max-width:min(420px,55vw)!important}
-        ${quote} button:first-child div[dir="auto"] {font-size:${ui}px!important;line-height:1.4!important}
-        ${quote} button:last-child {min-width:40px!important;min-height:40px!important}
-        ${quote} button:last-child svg {width:18px!important;height:18px!important}
+        ${prose} :is(p,li),${chat} [data-testid="user-message"] [data-message-text="true"] {
+          font-size:${content}px!important;line-height:1.65!important;overflow-wrap:anywhere;
+        }
+        ${prose} .enrm-text>p:not(:last-child){margin-bottom:.85em!important}
+        ${prose} :is(h1,h2,h3,h4){line-height:1.4!important;text-wrap:pretty;overflow-wrap:anywhere}
+        ${prose} blockquote{border-left:3px solid ${v?.line||"currentColor"}!important;padding-inline:1em!important;margin-inline:0!important}
+        ${prose} pre{white-space:pre;overflow-wrap:normal;overscroll-behavior-x:contain}
+        ${prose} :is(th,td){overflow-wrap:anywhere}
+        [data-folio-input] textarea[data-composer-input]{line-height:1.5!important;caret-color:${v?.ink||"auto"}}
+        [data-folio-input]:has([data-testid="composer-plugin-resource-attachment-pill"] svg.lucide-quote) textarea[data-composer-input]{margin-top:8px!important}
+        /* Native single-line trays clip the second line of a reference. */
+        ${line},${line}>div${withQuote},[data-folio-input] [data-testid="composer-attachment-tray"]${withQuote}{height:auto!important;min-height:46px!important}
+        ${line}{overflow-x:auto!important;overscroll-behavior-x:contain}
+        ${quote}{height:auto!important;min-height:46px!important;max-width:100%!important;border-left:3px solid ${v?.muted||"currentColor"}!important;border-radius:9px!important;background:${v?.soft||"transparent"}!important}
+        ${quote} button:first-child {height:auto!important;min-width:0!important;max-width:min(520px,64vw)!important;display:grid!important;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:2px;padding-block:7px!important}
+        ${quote} button:first-child>div:first-child{grid-row:1/3}
+        ${quote} button:first-child div[dir="auto"] {font-size:${ui}px!important;line-height:1.4!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block!important}
+        ${quote} button:first-child div[dir="auto"]:last-child{font-size:${size?.sm??12}px!important;color:${v?.muted||"inherit"}!important}
+        ${quote} button:last-child {min-width:42px!important;min-height:44px!important}
+        ${quote} button:last-child svg {width:17px!important;height:17px!important}
         /* Only fold the known Paseo row adjacent to our own footer. Leave plugin items in place. */
         ${chat} [data-testid="plugin-chat-footer-items"]:has(+ [data-testid="turn-footer"] [data-testid="assistant-fork-menu-trigger"]) [data-testid="folio-answer-actions"] :is([data-testid="folio-native-folded"],[data-testid="folio-native-open"]) {display:flex!important}
         ${chat} [data-testid="plugin-chat-footer-items"]:has([data-testid="folio-answer-actions"]):not(:has([data-testid="folio-native-open"])) + [data-testid="turn-footer"]:has([data-testid="assistant-fork-menu-trigger"]) {display:none!important}
         ${pane}:has([data-testid="folio-composer-large"]) :is([data-testid="assistant-message"] :is(p,li), [data-testid="user-message"] [data-message-text="true"]) {
-          font-size:${content+3}px!important;line-height:1.55!important;
+          font-size:${content+3}px!important;line-height:1.65!important;
         }
         ${prose} :is(table,pre){max-width:100%;overflow-x:auto}
+        /* Paseo overlays its tool strip on the viewport while reading earlier messages. */
         ${pane}:has([data-testid="scroll-to-bottom-button"]) [data-testid="agent-chat-scroll"] {
-          mask-image:linear-gradient(to bottom,black max(0px,100% - 88px),transparent calc(100% - 47px));
+          mask-image:linear-gradient(to bottom,black max(0px,100% - var(--folio-strip,42px) - 12px),transparent calc(100% - var(--folio-strip,42px)));
         }
-        ${pane} [data-testid="scroll-to-bottom-button"]{border-radius:22px!important;box-shadow:0 2px 10px #0002;min-width:36px;min-height:36px}
+        ${pane} [data-testid="scroll-to-bottom-button"]{border-radius:22px!important;box-shadow:0 2px 10px #0002;min-width:42px;min-height:42px}
         ${pane}[data-folio-new] [data-testid="scroll-to-bottom-button"]{width:auto!important;flex-direction:row!important;padding-inline:10px!important;gap:4px}
         ${pane}[data-folio-new] [data-testid="scroll-to-bottom-button"]::after{content:"${tr("新内容","New reply")}";white-space:nowrap;font-size:${size?.sm??12}px;color:${v?.ink||"inherit"}}
       `;

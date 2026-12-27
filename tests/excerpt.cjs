@@ -9,3 +9,6 @@ assert.equal(a.text,"引用原文（仅供参考）\n> 原文\n> "+text);
 assert.equal(Array.from(a.title).length,37);
 assert(!a.url.includes("原文"));
 console.log("PASS full excerpt vs short title, multiline text, URL and empty selection");
+const en=excerpt("first\r\nsecond","id","https://app.paseo.sh/",true);
+assert.equal(en.identifier,"Excerpt");
+assert.equal(en.text,"Quoted text (reference only)\n> first\n> second");

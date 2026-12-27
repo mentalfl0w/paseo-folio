@@ -1,3 +1,4 @@
+import {sourceId} from "../shared/excerpt";
 import {forget} from "./browse-state";
 import {tr} from "./lang";
 import {CommandPanel} from "./command-panel";
@@ -41,8 +42,8 @@ import {locate,anchorKey,mapShelf} from "./locations";
 import {shelf} from "./shelf";
 import {useCatalog} from "./use-catalog";
 import React,{useEffect,useRef,useState} from "react";
-import {View,Text,Pressable,ScrollView,TextInput} from "react-native";
-import {Icon,ComposerPill} from "@getpaseo/plugin/client/ui";
+import {View,Text,Pressable} from "react-native";
+import {Icon,ComposerPill,ScrollView,TextInput} from "@getpaseo/plugin/client/ui";
 import {useAgent,useComposers,useWorkspace,type PluginComposerPillItemProps,type PluginComposerPillPopoverProps,type PluginHostProps} from "@getpaseo/plugin/client";
 import {records} from "./results";
 import {manualRecords} from "../shared/manual-copy";
@@ -80,11 +81,13 @@ function useFiles({host,workspaceId,agentId}:PluginComposerPillPopoverProps|Plug
     return [...new Set([...rows,...copies].sort((a,b)=>b.at-a.at).flatMap(r=>[r.path,...(typeof r.source==="object"?r.source?.inputs??[]:[])]))].slice(0,10);
   },[meta,agentId]);
   if(!agent||!workspace||agent.hostId!==host.id||workspace.hostId!==host.id||
-    agent.workspaceId!==workspaceId||workspace.directory!==agent.cwd||agent.metadata["folio.office"]!==true)return null;
+    agent.workspaceId!==workspaceId||workspace.directory!==agent.cwd)return null;
   return files;
 }
 function FileChoices(props:PluginComposerPillPopoverProps){
-  const files=useFiles(props),[composer]=useComposers({agentId:props.agentId});
+  const files=useFiles(props),composers=useComposers({agentId:props.agentId});
+  const composer=composers.length===1?composers[0]:undefined;
+  const [error,fail]=useState(false);
   const c=props.theme.colors,v=palette(c);
   const ui=props.theme.fontSize?.base??14;
   const w=useWorkspace(props.workspaceId);
@@ -93,7 +96,25 @@ function FileChoices(props:PluginComposerPillPopoverProps){
   const multi=selection!==null;
   function insert(names:string[]){
     if(!composer||!files||!names.length)return;
-    composer.insertText(names.map(name=>"“"+name+"”").join("、"));
+    // A file reference supplies only its relative path. Do not read or upload contents.
+    const added:string[]=[];
+    try{
+      if(typeof location==="undefined"||!/^https?:$/.test(location.protocol)){
+        composer.insertText(names.map(name=>"“"+name+"”").join("、"));
+      }else for(const path of names){
+        if(!data?.paths.includes(path))throw Error();
+        const text=tr("工作区文件路径（未附正文）","Workspace file path (contents not attached)")+" "+JSON.stringify(path);
+        if(composer.attachments.some(a=>a.item.resourceType==="file-reference"&&a.item.text===text))continue;
+        const id=crypto.randomUUID();
+        composer.addAttachment({sourceId,item:{id,resourceType:"file-reference",title:path.split("/").pop()!,
+          identifier:tr("文件路径","File path")+(path.includes("/")?" · "+path.slice(0,path.lastIndexOf("/")):""),
+          text,url:location.origin+location.pathname}});
+        added.push(id);
+      }
+    }catch{
+      for(const itemId of added)composer.removeAttachment({sourceId,itemId});
+      fail(true);return;
+    }
     props.close();
     void composer.focus().catch(()=>{});
   }
@@ -108,6 +129,7 @@ function FileChoices(props:PluginComposerPillPopoverProps){
         <Text style={{color:v.emphasis,fontSize:ui}}>{multi?tr("取消多选","Cancel selection"):tr("多选","Select multiple")}</Text>
       </Pressable>
     </View>
+    <Text accessibilityLiveRegion="polite" style={{color:error?c.statusDanger:v.muted,fontSize:uiSize(props.theme,13)}}>{error?tr("未能添加，请检查文件和附件数量。","Check the file and attachment count."):tr("只引用工作区路径，不上传文件。","Only the workspace path is added. No file upload.")}</Text>
     <TextInput accessibilityLabel={tr("按文件名查找","Find by name")} value={query} onChangeText={search} placeholder={tr("搜索当前文件夹里的资料","Search this folder")} autoFocus placeholderTextColor={c.foregroundMuted} style={{color:v.ink,fontSize:ui,padding:10,backgroundColor:v.canvas,borderRadius:9}}/>
     <ScrollView key={query} keyboardShouldPersistTaps="handled" style={{maxHeight:240}}>
       {paths.slice(0,40).map(path=><Pressable key={path} accessibilityRole={multi?"checkbox":"button"}
@@ -131,7 +153,7 @@ function FileChoices(props:PluginComposerPillPopoverProps){
       </Pressable>
       <Pressable accessibilityRole="button" disabled={!selection.length||!composer} onPress={()=>insert(selection)}
         style={{backgroundColor:v.accent,borderRadius:9,paddingHorizontal:14,paddingVertical:9,opacity:selection.length?1:.45}}>
-        <Text style={{color:v.onAccent,fontSize:ui}}>{tr("插入","Insert")}{selection.length} {tr("个引用","references")}</Text>
+        <Text style={{color:v.onAccent,fontSize:ui}}>{tr("添加引用 · ","Add references · ")}{selection.length}</Text>
       </Pressable>
     </View>}
     <Text style={{fontSize:ui-1,color:c.foregroundMuted}}>{paths.length>40||data?.partial?tr("仅显示部分文件，请缩小查找范围。","Partial results. Narrow your search."):data===null?tr("文件夹暂时不可用。","Folder unavailable."):multi?tr("切换搜索会保留选择，只插入文件名。","Search keeps your selections. Only names are inserted."):tr("点击文件即可插入名称，确认后再发送。","Click to insert the name. Review before sending.")}</Text>
@@ -145,7 +167,7 @@ function ChatTools({pop,large,resize,files,web}:{files:boolean;web:boolean;pop:P
   if(browse)return <CommandPanel key={JSON.stringify([pop.host.id,pop.workspaceId,pop.agentId])} pop={pop} skills={browse==="skills"} back={()=>open(null)}/>;
   function item(label:string,icon:string,run:()=>void){
     return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run}
-      style={({pressed})=>({flexDirection:"row",alignItems:"center",minHeight:ui>=17?48:40,gap:9,paddingHorizontal:10,paddingVertical:6,borderRadius:7,backgroundColor:pressed?v.soft:"transparent"})}>
+      style={({pressed})=>({flexDirection:"row",alignItems:"center",minHeight:ui>=17?48:44,gap:9,paddingHorizontal:10,paddingVertical:6,borderRadius:7,backgroundColor:pressed?v.soft:"transparent"})}>
       <Icon name={icon} size={ui+3} color={v.emphasis}/>
       <Text style={{fontSize:ui,flexShrink:1,color:v.ink}}>{label}</Text>
     </Pressable>;
@@ -155,8 +177,8 @@ function ChatTools({pop,large,resize,files,web}:{files:boolean;web:boolean;pop:P
     pop.close();
     pop.openScreen({screenId:"home",params:{section,folder:pop.workspaceId,focusId:String(Date.now())}});
   }
-  return <ScrollView style={{maxHeight:350}} contentContainerStyle={{padding:5,minWidth:176}}>
-    {files&&item(tr("引用文件","Attach reference"),"Files",()=>open("file"))}
+  return <ScrollView style={{maxHeight:395}} contentContainerStyle={{padding:5,minWidth:176}}>
+    {files&&item(tr("引用文件","Reference a file"),"Files",()=>open("file"))}
     {item(tr("办公模板","Templates"),"FileText",()=>open("templates"))}
     {item(tr("技能与命令","Skills and commands"),"Sparkles",()=>open("skills"))}
     {web&&item(tr("引用来源","Sources"),"Quote",()=>open("sources"))}
@@ -173,7 +195,8 @@ export function OfficeInput(props:PluginComposerPillItemProps){
   const composers=useComposers({agentId:props.agentId});
   const latest=useRef(composers);
   const busy=useRef(false);
-  busy.current=useAgent(props.agentId)?.status==="running";
+  const agent=useAgent(props.agentId);
+  busy.current=agent?.status==="running";
   latest.current=composers;
   const api=useWorkspaceLayout(props.workspaceId);
   const scope=JSON.stringify([props.host.id,props.workspaceId,props.agentId]);
@@ -197,7 +220,7 @@ export function OfficeInput(props:PluginComposerPillItemProps){
     restore.current=keepParagraph(anchor.current as unknown as HTMLElement);
     zoom(x=>!x);
   }
-  useScene(props.host.id,props.workspaceId,props.agentId,active);
+  useScene(props.host.id,props.workspaceId,props.agentId,active&&agent?.metadata["folio.office"]===true);
   useEffect(()=>{
     if(!web)return;
     const node=anchor.current as unknown as HTMLElement;

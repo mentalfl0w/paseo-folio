@@ -3,7 +3,7 @@ import {wordAnchor,type WordAnchor} from "../shared/word-review";
 import {NativeReview} from "./native-review";
 import {addQuote,attachmentKey,draftId} from "./drafts";
 import {palette} from "./visual";
-import {tr} from "./lang";
+import {english,tr} from "./lang";
 import {useCatalog} from "./use-catalog";
 import {documentTarget} from "./reader-target";
 import {chatTabs,listen,rememberPassage,passageBridge,splitShare,type Passage} from "./passage";
@@ -186,7 +186,7 @@ function Reader({
       tell(tr("请重新选中正文中的文字。","Select text in the document again."));return;
     }
     const label=tr("摘录 · ","Excerpt · ")+file.name.replace(/\.docx$/i,"")+tr(" · 第"," · Paragraph ")+(mark.index+1)+tr("段 · "," · ")+crypto.randomUUID().slice(0,8);
-    const base=excerpt(revision?.text||quote,crypto.randomUUID(),location.origin+location.pathname);
+    const base=excerpt(revision?.text||quote,crypto.randomUUID(),location.origin+location.pathname,english());
     if(!base)return;
     const item={...base,identifier:label,text:tr("来源：《","Source: “")+file.name+tr("》第","”, paragraph")+(mark.index+1)+tr("段起\n","onward\n")+base.text};
     const composer=composers[0];

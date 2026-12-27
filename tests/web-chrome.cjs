@@ -63,3 +63,14 @@ assert.equal(reader.leaf.nodeValue,"Folio reading");
 assert.equal(reader.attrs["aria-label"],"Folio reading");
 assert.equal(reader.attrs.title,undefined);
 delete global.document;
+
+const scope={exports:{}};
+new Function("module",buildSync({entryPoints:["client/chat-root.ts"],bundle:true,write:false,format:"cjs"}).outputFiles[0].text)(scope);
+const {chatRoot}=scope.exports;
+const container=(parentElement,inputs,lists)=>({parentElement,querySelectorAll:selector=>({length:selector.includes("message-input")?inputs:lists})});
+const pane=container(null,2,2),tab=container(pane,1,1);
+const tabAnchor={closest:()=>pane,parentElement:container(tab,1,0)};
+assert.equal(chatRoot(tabAnchor),tab);
+assert.equal(chatRoot({...tabAnchor,parentElement:pane}),undefined);
+assert.equal(chatRoot({...tabAnchor,parentElement:container(pane,2,1)}),undefined);
+assert.equal(chatRoot(null),undefined);

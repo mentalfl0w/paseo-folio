@@ -122,6 +122,7 @@ try {
   await text("这个工作区还没有对话。").waitFor();
   await label("Demo · 文件").click();
   await label("打开资料 Notes.md").waitFor();
+  await text("Demo/").waitFor();
   await label("选择资料 Notes.md").click();
   await text("交给助手 (1)").waitFor();
   await text("清空选择").click();

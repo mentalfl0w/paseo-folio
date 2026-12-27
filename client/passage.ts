@@ -1,3 +1,4 @@
+import {chatRoot} from "./chat-root";
 import {signature} from "../shared/anchor";
 import {documentTarget,isDocumentPanel} from "./reader-target";
 import type {PluginWorkspaceLayoutState} from "@getpaseo/plugin/client";
@@ -110,7 +111,7 @@ export function clearSources(scope:string){
  }catch{return false}
 }
 export function bindPassages(anchor:HTMLElement,scope:string,api:PluginWorkspaceLayout,agent:string,base:number,compact:boolean,resolve?:(p:Passage)=>Promise<string>){
- const pane=anchor?.closest<HTMLElement>('[data-testid^="workspace-pane-"]');
+ const pane=chatRoot(anchor);
  if(!pane)return;
  let serial=0;
  async function click(ev:MouseEvent){
