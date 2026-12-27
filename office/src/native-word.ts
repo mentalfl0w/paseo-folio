@@ -76,28 +76,88 @@ function resolve(xml:string,nodes:Node[],choices:(boolean|null)[]){
 }
 
 type Edit={before:string;after:string};
-function editText(xml:string,nodes:Node[],edits:Edit[],track:boolean){
- const paragraphs=nodes.filter(n=>n.name==="p").map(n=>({n,value:text(n)}));
+type Selection={paragraph:string;start:number;cell?:number;cells?:number};
+const visible=(n:Node):string=>n.name==="del"?"":n.name==="t"?n.text:n.children.map(visible).join("");
+const tokens=(s:string)=>Array.from(new Intl.Segmenter(undefined,{granularity:"word"}).segment(s),x=>x.segment);
+
+// Locate against the current reading, without changing pending deletions.
+// A table anchor must agree with both the XML cell count and paragraph text.
+function locate(nodes:Node[],before:string,anchor?:Selection){
+ const cells=nodes.filter(n=>n.name==="tc");
+ let paragraphs=nodes.filter(n=>n.name==="p");
+ if(anchor?.cell!==undefined){
+   if(cells.length!==anchor.cells||!cells[anchor.cell])throw Error("Table changed");
+   paragraphs=paragraphs.filter(p=>p.parent===cells[anchor.cell!]);
+ }
+ const matches=paragraphs.map(n=>({n,value:visible(n)})).filter(({value})=>anchor?
+   value===anchor.paragraph&&value.slice(anchor.start,anchor.start+before.length)===before:value.includes(before));
+ if(matches.length!==1)throw Error("Ambiguous text");
+ const {n,value}=matches[0],start=anchor?.start??value.indexOf(before);
+ if(!anchor&&start!==value.lastIndexOf(before))throw Error("Ambiguous range");
+ return {n,value,start};
+}
+function editText(xml:string,nodes:Node[],edits:Edit[],track:boolean,anchor?:Selection,base=false,idFloor=0){
+
  const patches:Patch[]=[];
- let id=nodes.reduce((max,n)=>Math.max(max,/^\d+$/.test(n.attrs.id)?Number(n.attrs.id):0),0);
+ let id=nodes.reduce((max,n)=>Math.max(max,/^\d+$/.test(n.attrs.id)?Number(n.attrs.id):0),idFloor);
  const date=new Date().toISOString().slice(0,19)+"Z";
  const wrap=(tag:string,s:string)=>{
    if(++id>2147483647)throw Error("Revision IDs exhausted");
    return '<w:'+tag+' xmlns:w="'+W+'" w:id="'+id+'" w:author="Folio" w:date="'+date+'">'+s+'</w:'+tag+'>';
  };
- for(const {before,after} of edits){
-   const matches=paragraphs.filter(p=>p.value.includes(before));
-   if(matches.length!==1||matches[0].value.indexOf(before)!==matches[0].value.lastIndexOf(before))throw Error("Ambiguous text");
-   const {n,value}=matches[0];
-   if(n.opaque||n.parent?.name!=="body"||n.children.some(r=>r.name!=="pPr"&&(!plain(r,"t")||!xml.startsWith("<w:r",r.start)))||
-    /<w:(?:fldChar|ins|del|moveFrom|moveTo|rPrChange|pPrChange)\b/.test(xml.slice(n.start,n.end)))throw Error("Complex paragraph");
-   const start=value.indexOf(before),end=start+before.length;
+ for(const edit of edits){
+   let {before,after}=edit;
+   const location=locate(nodes,before,anchor);
+   const {n,value}=location;
+   let start=location.start;
+   if(!["body","tc"].includes(n.parent?.name||"")||n.opaque||
+      /<w:(?:fldChar|instrText|moveFrom|moveTo|pPrChange|delInstrText|drawing|object|sdt|tab|br|cr)\b/.test(xml.slice(n.start,n.end)))throw Error("Complex paragraph");
+   for(let parent=n.parent;parent;parent=parent.parent){
+     if(!["tc","tr","tbl","body","document"].includes(parent.name))throw Error("Unsupported container");
+     if(parent.children.some(c=>["tcPr","trPr"].includes(c.name)&&/<w:(?:ins|del|cellIns|cellDel|cellMerge)\b/.test(xml.slice(c.start,c.end))))throw Error("Structural revision");
+   }
+   // Keep unchanged prefixes and suffixes (including prior edits, bookmarks
+   // and links) outside the splice. Retain a character to anchor insertions.
+   const touched:{start:number;end:number}[]=[];
+   if(track){
+     const changes=diffArrays(tokens(before),tokens(after),{maxEditLength:3000});
+     if(!changes?.length)throw Error("No change");
+     let cursor=start;
+     for(const h of changes){
+       const next=cursor+(h.added?0:h.value.join("").length);
+       if(h.added||h.removed)touched.push({start:cursor,end:next});
+       cursor=next;
+     }
+     const context=(h:typeof changes[number])=>h.added||h.removed?0:h.value.join("").length;
+     let left=context(changes[0]),right=context(changes.at(-1)!);
+     if(left+right===before.length){
+       if(left)left-=changes[0].value.at(-1)!.length;
+       else right-=changes.at(-1)!.value[0].length;
+     }
+     start+=left;
+     before=before.slice(left,before.length-right);
+     after=after.slice(left,after.length-right);
+   }
+   const end=start+before.length;
    let offset=0;
-   const spans=n.children.filter(r=>r.name==="r").map(r=>{
-     const raw=text(r),lo=offset;offset+=raw.length;
+   const all=n.children.map(r=>{
+     const raw=visible(r),lo=offset;offset+=raw.length;
      return {r,lo,hi:offset,raw};
-   }).filter(s=>s.lo<end&&s.hi>start);
+   });
+   const spans=all.filter(s=>s.lo<end&&s.hi>start);
    if(!spans.length)throw Error("Missing range");
+   const inserted=spans.filter(s=>s.r.name==="ins");
+   if(inserted.length){
+     if(!track||!base||edits.length!==1)throw Error("Pending insertion");
+     // Never consume an unchanged revision between two separate edits.
+     if(inserted.some(s=>!touched.some(t=>t.start<s.hi&&t.end>s.lo)))throw Error("Split the selection");
+     const rows=history(xml,nodes);
+     const choices=rows.map(row=>row.parts.some(part=>inserted.some(s=>s.r===part))?true:null);
+     const current=resolve(xml,nodes,choices);
+     return editText(current,parse(current),edits,true,anchor,false,id);
+   }
+   if(spans.some(({r})=>!plain(r,"t")||!xml.startsWith("<w:r",r.start)||
+     /<w:rPrChange\b/.test(xml.slice(r.start,r.end))))throw Error("Unsafe range");
    // Preserve exact run properties. Unchanged graphemes keep their original run.
    // For a replacement, distribute its graphemes across the replaced runs.
    const segment=new Intl.Segmenter(undefined,{granularity:"grapheme"});
@@ -164,8 +224,7 @@ function editText(xml:string,nodes:Node[],edits:Edit[],track:boolean){
    let body=render(0,first.raw.slice(0,start-first.lo));
    // Word-level marking keeps changes readable (e.g. 周四上午 → 周三下午).
    // Style ownership still follows the finer grapheme alignment above.
-   const words=new Intl.Segmenter(undefined,{granularity:"word"});
-   const tokens=(s:string)=>Array.from(words.segment(s),x=>x.segment);
+
    const changes=diffArrays(tokens(before),tokens(after),{maxEditLength:3000});
    if(!changes)throw Error("Edit too large");
    let oldPos=0,newPos=0;
@@ -184,12 +243,12 @@ function editText(xml:string,nodes:Node[],edits:Edit[],track:boolean){
  }
  return splice(xml,patches);
 }
-export async function nativeWord(bytes:Uint8Array,action?:{choices:(boolean|null)[]}|{edits:Edit[];track:boolean}){
+export async function nativeWord(bytes:Uint8Array,action?:{choices:(boolean|null)[]}|{edits:Edit[];track:boolean;anchor?:Selection;base?:boolean}){
  const entries=listZipEntries(bytes),part="word/document.xml",main=entries.find(e=>e.name===part);
  if(!main)throw Error("No Word body");
  const xml=utf8Text(await readZipEntryData(bytes,main)),nodes=parse(xml);
  if(!action)return history(xml,nodes).map(({parts,...row})=>row);
- const next="choices" in action?resolve(xml,nodes,action.choices):editText(xml,nodes,action.edits,action.track);
+ const next="choices" in action?resolve(xml,nodes,action.choices):editText(xml,nodes,action.edits,action.track,action.anchor,action.base);
  parse(next);
  const files=[];
  for(const e of entries)files.push({name:e.name,data:e.name===part?utf8Bytes(next):await readZipEntryData(bytes,e)});

@@ -42,4 +42,25 @@ const pack=xml=>new Zip().file(main,xml).file("word/footer1.xml","footer").gener
  }
  await assert.rejects(nativeWord(await pack(xml.replace("上午，确认后交付。</w:t>","上午，确认后交付。</w:t><w:fldChar/>")),{edits,track:true}));
  await assert.rejects(nativeWord(bytes,{edits:[{before:"Memo",after:"Revised"}],track:true}));
+ // Two identical cells must never be resolved by a first-text match.
+ const same='<w:tc><w:p><w:r>'+style+'<w:t>ship Friday</w:t></w:r></w:p></w:tc>';
+ const table=await pack(xml.replace("</w:body>",'<w:tbl><w:tr>'+same+same+'</w:tr></w:tbl></w:body>'));
+ const anchored={track:true,edits:[{before:"Friday",after:"Monday"}],anchor:{cell:1,cells:2,paragraph:"ship Friday",start:5}};
+ await assert.rejects(nativeWord(table,{...anchored,anchor:undefined}));
+ await assert.rejects(nativeWord(table,{...anchored,anchor:{...anchored.anchor,cells:3}}));
+ const inCell=await nativeWord(table,anchored);
+ assert.ok((await body(inCell)).includes("<w:tr>"+same+"<w:tc>"));
+ assert.equal((await nativeWord(inCell)).at(-1).after,"Monday");
+ const acceptedCell=await nativeWord(inCell,{choices:[null,null,true]});
+ assert.ok((await body(acceptedCell)).includes(style+'<w:t xml:space="preserve">Monday'));
+ // Overlapping insertions need explicit consent, other authors survive intact.
+ const revise={track:true,edits:[{before:"发送日期为周三下午，确认后交付。",after:"发送日期为周五上午，确认后交付。"}]};
+ await assert.rejects(nativeWord(tracked,revise),/Pending insertion/);
+ const again=await nativeWord(tracked,{...revise,base:true});
+ assert.deepEqual((await nativeWord(again)).map(r=>r.before),["","","周三下午"]);
+ assert.ok((await body(again)).includes(prev));
+ assert.ok((await body(again)).includes('w:id="42"'));
+ const independent=await nativeWord(tracked,{track:true,edits:[{before:revise.edits[0].before,after:"发送日期为周三下午，确认后签收。"}]});
+ assert.deepEqual((await nativeWord(independent)).slice(0,3),rows);
+ assert.ok((await body(independent)).includes(prev));
 })().catch(e=>{console.error(e);process.exitCode=1});

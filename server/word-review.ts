@@ -18,7 +18,7 @@ export async function saveWordCopy(dir:string,input:z.infer<typeof wordCopyInput
     catch(error){if(!(error instanceof Error)||!error.message.startsWith("原文跨格式"))throw error}
    }
    await validateFreeWord(bytes);
-   const result=await nativeWord(bytes,{edits:v.edits,track:!!v.track});
+   const result=await nativeWord(bytes,{edits:v.edits,track:!!v.track,anchor:v.anchor,base:v.base});
    await validateFreeWord(result);
    return result;
   }
