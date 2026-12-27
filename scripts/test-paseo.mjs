@@ -118,7 +118,11 @@ try {
   await label("Confirm date").click();
   await text("保存任务").click();
   await text("完成任务").waitFor();
-  await label("Demo · 成果").click();
+  await label("Demo · 对话").click();
+  await text("这个工作区还没有对话。").waitFor();
+  await label("Demo · 文件").click();
+  await text("成果").click();
+  assert.equal(await text("工作文件夹").isVisible(),false);
   await text("收录文件").click();
   await label("收录 Notes.md").click();
   await text("已收录，并在主机保存了对比版本。").waitFor();
@@ -138,7 +142,8 @@ try {
   await label("添加工作文件夹").click();
   await label("文件夹路径").fill(other);
   await label("打开并开始").click();
-  await label("Other · 成果").click();
+  await label("Other · 文件").click();
+  await text("成果").click();
   await text("成果审阅 · 0").waitFor();
   assert.equal(await label("审阅 Notes.md").isVisible(),false);
   await label("Other · 任务").click();

@@ -3,7 +3,7 @@ import {remember as rememberSearch} from "./browse-state";
 import {tr} from "./lang";
 import {uiSize} from "./visual";
 import {readFlag,FolderActions,Switcher,AddFolder} from "./folder-controls";
-import {folderOrder} from "./folder-order";
+import {folderOrder,workspaceLabel} from "./folder-order";
 import React,{useState,useEffect,useSyncExternalStore} from "react";
 import {View,Text,Pressable,ScrollView,TextInput} from "react-native";
 import {chatTabs} from "./passage";
@@ -27,7 +27,7 @@ function subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(f
 export function useCurrentWorkspace(hostId:string){
  return useSyncExternalStore(subscribe,()=>current.get(hostId));
 }
-function openFolderPage(ref:WorkspaceRef,section:"files"|"pending"|"new"){
+function openFolderPage(ref:WorkspaceRef,section:"files"|"pending"|"new"|"chats"|"folders"){
  const open=launchers.get(ref.hostId);
  if(!open)return false;
 
@@ -35,17 +35,19 @@ function openFolderPage(ref:WorkspaceRef,section:"files"|"pending"|"new"){
  open({screenId:"home",params:{section,folder:ref.id,focusId:String(Date.now())}});
  return true;
 }
+export function useOfficeSection(host:string,section:string){
+ useEffect(()=>{
+  if(!section)return;
+  page.set(host,section);
+  listeners.forEach(fn=>fn());
+  return ()=>{page.delete(host);listeners.forEach(fn=>fn())};
+ },[host,section]);
+}
 export function Commands({theme,host,openScreen,currentScreen}:PluginSidebarItemProps){
  useEffect(()=>{
   launchers.set(host.id,openScreen);
   return ()=>{if(launchers.get(host.id)===openScreen)launchers.delete(host.id)};
  },[host.id,openScreen]);
- const section=currentScreen?.screenId==="home"?currentScreen.params.section:"";
- useEffect(()=>{
-  page.set(host.id,section||"");
-  listeners.forEach(fn=>fn());
-  return ()=>{page.delete(host.id);listeners.forEach(fn=>fn())};
- },[host.id,section]);
  const c=theme.colors;
  const [menu,show]=useState<"switch"|"add"|"">("");
  const spaces=useWorkspaces({hosts:[host.id],orderBy:folderOrder,where:w=>!w.background&&!w.archivingAt});
@@ -64,7 +66,7 @@ export function Commands({theme,host,openScreen,currentScreen}:PluginSidebarItem
   else show(spaces.length?"switch":"add");
  }
  return <View testID="folio-navigation" style={{paddingHorizontal:8,paddingVertical:6,gap:6}}>
-  <SidebarRow id="switch-folder" icon={folioIcon} label={w?.title||w?.name||tr("选择文件夹","Choose folder")}
+  <SidebarRow id="switch-folder" icon={folioIcon} label={workspaceLabel(w)||tr("选择工作区","Choose workspace")}
    onPress={()=>show(menu?"":spaces.length?"switch":"add")}
    trailing={<View style={{flexDirection:"row",alignItems:"center"}}>
     <Pressable accessibilityRole="button" accessibilityLabel={tr("添加工作文件夹","Add workspace")}
@@ -124,7 +126,7 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
  const w=useWorkspace(refValue),on=recent&&recent!==refValue.hostId?false:chosen?chosen===refValue.id:view.active.workspace?.key===refValue.key;
  const [actions,manage]=useState(false);
  const [expanded,toggle]=useState<boolean>(),[more,show]=useState(false);
- const title=w?.title||w?.name||w?.projectDisplayName||tr("文件夹","Folders"),match=title.toLowerCase().includes(term);
+ const title=workspaceLabel(w)||tr("文件夹","Folders"),match=title.toLowerCase().includes(term);
  const layout=useWorkspaceLayout(refValue.id);
  useWorkspaceLayout(refValue.id,s=>s.tabs);
  const rows=useAgents({where:a=>a.workspace.key===refValue.key&&!a.background&&a.status!=="closed"&&(match||!!a.title?.toLowerCase().includes(term)),orderBy:["lastActivityAt","desc"]});
@@ -183,24 +185,25 @@ function WorkspaceTools({view,spaces}:{view:ViewProps;spaces:readonly WorkspaceR
  const chosen=useSyncExternalStore(subscribe,()=>current.get(host));
  const ref=spaces.find(w=>w.hostId===host&&w.id===(chosen??view.active.workspace?.id))??(spaces.length===1?spaces[0]:undefined);
  const w=useWorkspace(ref??"");
+ const section=useSyncExternalStore(subscribe,()=>page.get(host));
  if(!ref||!w?.directory)return null;
- const c=view.theme.colors,title=w.title||w.name;
+ const c=view.theme.colors,title=workspaceLabel(w);
  return <View style={{paddingVertical:12,gap:4,borderBottomWidth:1,borderColor:c.border,marginBottom:10}}>
   {spaces.some(s=>s.hostId!==ref.hostId)&&<Text numberOfLines={1} style={{marginHorizontal:10,fontSize:uiSize(view.theme,13),color:c.foregroundMuted}}>{title}</Text>}
-  {([["files",tr("资料库","Library"),"Files"],["pending",tr("任务","Tasks"),"ListChecks"],["outputs",tr("成果","Deliverables"),"Package"]] as const).map(([id,label,icon])=>
-   <Pressable key={id} accessibilityRole="button" accessibilityLabel={title+" · "+label} onPress={()=>{
+  {([["files",tr("文件","Files"),"Files"],["chats",tr("对话","Chats"),"MessagesSquare"],["pending",tr("任务","Tasks"),"ListChecks"]] as const).map(([id,label,icon])=>
+   <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:section===id}} accessibilityLabel={title+" · "+label} onPress={()=>{
     forget(ref.hostId);
-    if(id==="outputs")rememberSearch({host:ref.hostId,workspace:ref.id,directory:w.directory!,page:5,paths:[],query:"",byName:false,history:false});
-    openFolderPage(ref,id==="outputs"?"files":id);
+    openFolderPage(ref,id);
     if(view.layout.compact)view.dismiss();
-   }} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:12,minHeight:view.layout.compact?46:38,padding:9,borderRadius:8,backgroundColor:pressed?c.surface2:"transparent"})}>
-    <Icon name={icon} size={16} color={c.foregroundMuted}/>
-    <Text style={{flex:1,fontSize:view.theme.fontSize?.base??14,color:c.foreground}}>{label}</Text>
+   }} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:12,minHeight:view.layout.compact?46:38,padding:9,borderRadius:8,backgroundColor:section===id?c.surface0:pressed?c.surface1:"transparent"})}>
+    <Icon name={icon} size={16} color={section===id?c.foreground:c.foregroundMuted}/>
+    <Text style={{flex:1,fontWeight:section===id?"600":"400",fontSize:view.theme.fontSize?.base??14,color:c.foreground}}>{label}</Text>
    </Pressable>)}
  </View>
 }
 export function Conversations(view:ViewProps){
  const [q,search]=useState(""),c=view.theme.colors,active=view.active.workspace;
+ const recentHost=useSyncExternalStore(subscribe,()=>activeHost);
  const [favorites,filter]=useState(false);
  const spaces=useWorkspaces({where:w=>!w.background&&!w.archivingAt,orderBy:folderOrder});
  const shown=useWorkspaces({where:w=>!w.background&&!w.archivingAt&&(!favorites||readFlag(w.metadata["paseo-folio"])===true),orderBy:folderOrder});
@@ -216,7 +219,15 @@ export function Conversations(view:ViewProps){
   <ScrollView contentContainerStyle={{paddingBottom:24}}>
   {!q.trim()&&<WorkspaceTools view={view} spaces={spaces}/>}
   <View style={{flexDirection:"row",alignItems:"center",marginLeft:8,minHeight:view.layout.compact?46:38}}>
-   <Text style={{flex:1,fontSize:view.theme.fontSize?.sm??12,fontWeight:"500",color:c.foregroundMuted}}>{tr("工作区","Workspaces")}</Text>
+   <Pressable accessibilityRole="button" accessibilityLabel={tr("所有工作区","All workspaces")} style={{flex:1,flexDirection:"row",alignItems:"center",gap:6,minHeight:44}}
+    onPress={()=>{
+     const ref=spaces.find(w=>w.hostId===recentHost)??active??spaces[0];
+     launchers.get(ref.hostId)?.({screenId:"home",params:{section:"folders",focusId:String(Date.now())}});
+     if(view.layout.compact)view.dismiss();
+    }}>
+    <Text style={{fontSize:view.theme.fontSize?.sm??12,fontWeight:"500",color:c.foregroundMuted}}>{tr("工作区","Workspaces")}</Text>
+    <Icon name="ChevronRight" color={c.foregroundMuted} size={14}/>
+   </Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel={favorites?tr("显示全部","Show all"):tr("只看收藏","Favorites only")} accessibilityState={{selected:favorites}} onPress={()=>filter(!favorites)}
     style={{paddingHorizontal:10,minHeight:view.layout.compact?46:38,justifyContent:"center"}}>
     <Text style={{fontSize:uiSize(view.theme,13),color:favorites?palette(c).emphasis:c.foregroundMuted}}>{favorites?tr("显示全部","Show all"):tr("只看收藏","Favorites only")}</Text>

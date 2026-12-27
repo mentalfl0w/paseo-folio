@@ -1,3 +1,4 @@
+import {workspaceLabel} from "./folder-order";
 import {place} from "./lang";
 import {tr} from "./lang";
 import {documentTarget} from "./reader-target";
@@ -48,7 +49,7 @@ function Choice({
       <Text
         style={{ color: current?v.emphasis:c.foreground, fontWeight: current ? "600" : "400" }}
       >
-        {w.title || w.name || w.projectDisplayName || id}
+        {workspaceLabel(w) || id}
       </Text>
     </Pressable>
   );

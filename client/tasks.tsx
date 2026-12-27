@@ -1,5 +1,6 @@
 import {tr} from "./lang";
-import {useCurrentWorkspace} from "./folder-nav";
+import {workspaceLabel} from "./folder-order";
+import {useCurrentWorkspace,useOfficeSection} from "./folder-nav";
 import {Planner} from "./planner";
 import {uiSize,leading} from "./visual";
 import {ContinueScene} from "./scene";
@@ -129,7 +130,7 @@ function Observe({
   const w = useWorkspace(id),
     layout = useWorkspaceLayout(id);
   const tabs = useWorkspaceLayout(id, (s) => s.tabs);
-  const title = w?.title || w?.name,
+  const title = workspaceLabel(w),
     project = w?.projectDisplayName || "";
   const signature = JSON.stringify(
     tabs
@@ -164,7 +165,7 @@ function Observe({
   return null;
 }
 function startPage(section:unknown,page?:number){
-  return section==="pending"?10:section==="files"?page??9:section==="folders"?3:section==="settings"?6:4;
+  return section==="chats"?11:section==="outputs"?5:section==="pending"?10:section==="files"?page??9:section==="folders"?3:section==="settings"?6:4;
 }
 export function Home({ theme, host, navigation, params, sidebar }: Props & {sidebar?:boolean}) {
   const c = theme.colors, v = palette(c);
@@ -177,6 +178,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
     if(lastSection.current.focus===params.focusId&&lastSection.current.section===params.section&&lastSection.current.host===host.id&&lastSection.current.folder===params.folder)return;
     lastSection.current={focus:params.focusId,section:params.section,host:host.id,folder:params.folder};
     const r=params.section==="files"?returning(host.id):undefined;
+    setDetail(false);
     pick(startPage(params.section,r?.page));set(r?.page===5?r.query:"");
   },[params.focusId,params.section,host.id,params.folder]);
   const [groups, update] = useState<Record<string, Item[]>>({});
@@ -199,7 +201,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
   const [recent,setRecent]=useState(8);
   const [detail,setDetail]=useState(false);
   const taskPage=sidebar&&filter===10;
-  const inFiles=!!scoped&&[9,5,7,1].includes(filter);
+  const chatPage=filter===11;
   const sections = [
     { title: tr("首页","Home"), icon: "House" as const, pages: [4, 8, 2], labels: [tr("最近对话","Recent chats"), tr("最近文件","Recent files"), tr("已打开对话","Open chats")] },
     {
@@ -211,7 +213,8 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
     { title: tr("工作区","Workspaces"), icon: "Folder" as const, pages: [3, 0], labels: [tr("工作文件夹","Workspaces"), tr("打开的标签","Open tabs")] },
     { title: tr("设置","Settings"), icon: "Settings" as const, pages: [6], labels: [tr("能力","Capabilities")] },
   ];
-  const current = sections.find((s) => s.pages.includes(filter))!;
+  const current = chatPage?{title:tr("对话","Chats"),pages:[11],labels:[]}:sections.find((s) => s.pages.includes(filter))!;
+  useOfficeSection(host.id,!sidebar?"":current.pages[0]===9?"files":taskPage?"pending":chatPage?"chats":"other");
   const change = (i: number) => {
     setDetail(false);
     forget(host.id);
@@ -239,7 +242,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
   return (
     <View testID={writing ? "folio-writing-root" : "folio-section-root"} style={{ flex: 1, backgroundColor: v.canvas }} onLayout={(e) => size(e.nativeEvent.layout.width)}>
       {sidebar&&!writing&&<SectionChrome/>}
-      {!writing&&!taskPage&&<View style={{
+      {!sidebar&&<View style={{
         backgroundColor: c.surface0, borderBottomWidth: 1, borderColor: v.line,
         paddingHorizontal: small ? 36 : 44, paddingVertical: 7,
         flexDirection: small ? "column" : "row", alignItems: small ? "stretch" : "center",
@@ -262,22 +265,23 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
         </View>
       </View>}
       <ScrollView style={{flex:1}} contentContainerStyle={{
-        alignItems: "center", flexGrow:1, justifyContent:"flex-start", paddingHorizontal: small ? 14 : 30, paddingTop: writing||taskPage?(width<600?48:28):22, paddingBottom: 44,
+        alignItems: "center", flexGrow:1, justifyContent:"flex-start", paddingHorizontal: small ? 14 : 30, paddingTop: sidebar?(width<600?48:28):22, paddingBottom: 44,
       }}>
       {spaces.map((s) => (
         <Observe key={s.key} id={s.id} nav={navigation} report={report} />
       ))}
       <View style={{width:"100%", maxWidth:writing?792:taskPage?860:current.pages.includes(4)?820:920, paddingBottom:writing&&!small?80:0}}>
-        {scoped&&!writing&&!inFiles&&filter!==10&&<View style={{flexDirection:"row",alignItems:"center",gap:8,marginBottom:15}}>
-          <Icon name="FolderOpen" size={17} color={v.emphasis}/>
-          <Text style={{flexShrink:1,fontSize:uiSize(theme,14),color:v.emphasis,fontWeight:"500"}} numberOfLines={1} ellipsizeMode="middle">{folder?.title||folder?.name||tr("文件夹不可用","Folder unavailable")}</Text>
-          <Icon name="ChevronRight" size={13} color={c.foregroundMuted}/>
-          <Text style={{fontSize:uiSize(theme,14),color:c.foregroundMuted}}>{filter===4?tr("新对话","New chat"):current.labels[current.pages.indexOf(filter)]}</Text>
+        {sidebar&&!writing&&!detail&&<View style={{flexDirection:"row",alignItems:"center",gap:10,marginBottom:12}}>
+          <Pressable accessibilityRole="button" onPress={()=>change(4)} style={{minHeight:44,flexDirection:"row",alignItems:"center",gap:7}}>
+            <Icon name="House" size={16} color={v.muted}/><Text style={muted}>{tr("首页","Home")}</Text>
+          </Pressable>
+          <Icon name="ChevronRight" size={14} color={v.muted}/>
+          <Text style={{...muted,flexShrink:1,color:v.ink}} numberOfLines={1}>{scoped?workspaceLabel(folder)||tr("工作区不可用","Workspace unavailable"):current.title}</Text>
         </View>}
-        {(filter===9||filter===5||filter===7||filter===1||filter===0||filter===3)&&<Text accessibilityRole="header" numberOfLines={2} ellipsizeMode="middle" style={{fontWeight:"600",fontSize:uiSize(theme,small?23:27),color:c.foreground,marginBottom:filter===5||filter===9?8:22}}>{current.title===tr("文件","Files")?(inFiles?(folder?.title||folder?.name||tr("文件夹资料","Workspace files")):tr("我的文件","My files")):current.title}</Text>}
+        {!sidebar&&(filter===9||filter===5||filter===7||filter===1||filter===0||filter===3)&&<Text accessibilityRole="header" style={{fontWeight:"600",fontSize:uiSize(theme,23),color:c.foreground,marginBottom:16}}>{current.title}</Text>}
         {(!sidebar||writing)&&<View style={{ display: filter === 4 ? "flex" : "none" }}>
           <View style={{display:detail&&writing?"none":"flex"}}>
-          <Landscape folder={writing?(folder?.title||folder?.name):undefined} small={small} theme={theme}/>
+          <Landscape folder={writing?workspaceLabel(folder):undefined} small={small} theme={theme}/>
           <LaunchTask focusId={writing?(params.focusId||"initial"):undefined} draftFolder={writing?scoped:undefined} banner compact={width < 600||!!theme.fontSize&&theme.fontSize.base>=18} key={JSON.stringify([host.id,scoped,params.focusId])} {...{ host, theme, navigation, spaces }} />
           {writing&&<ContinueScene folder={scoped} {...{host,theme,navigation}}/>}
           </View>
@@ -291,8 +295,8 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
                 <Text style={{fontSize:uiSize(theme,14),fontWeight:"500",color:recent===id?v.ink:v.muted}}>{label}</Text>
               </Pressable>)}
             <View style={{flexGrow:1}}/>
-            <Pressable accessibilityRole="button" onPress={()=>change(5)} style={{padding:10}}>
-              <Text style={muted}>{tr("全部成果","All deliverables")} →</Text>
+            <Pressable accessibilityRole="button" onPress={()=>change(recent===8?5:11)} style={{padding:10}}>
+              <Text style={muted}>{recent===8?tr("全部成果","All deliverables"):tr("全部对话","All chats")} →</Text>
             </Pressable>
           </View>
           {recent===8?<RecentOutputs folder={scoped} theme={theme} host={host} navigation={navigation} term="" more={()=>change(9)}/>:
@@ -301,16 +305,11 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
         {!writing&&<>
         {filter===4&&<ContinueScene folder={scoped} {...{host,theme,navigation}}/>}
         <View style={{
-          display:filter===10&&detail?"none":"flex",flexDirection:small?"column":"row", alignItems:small?"stretch":"center", gap:10,
+          display:(taskPage&&detail)||(sidebar&&filter===6)?"none":"flex",flexDirection:small?"column":"row", alignItems:small?"stretch":"center", gap:10,
           justifyContent:"space-between", marginBottom:14,
         }}>
           <View style={{flexDirection:"row",flexShrink:1, gap:4, alignItems:"center", flexWrap:"wrap"}}>
-            {taskPage ? <View style={{flexDirection:"row",alignItems:"center",gap:10,flexShrink:1}}>
-              <Pressable accessibilityRole="button" onPress={()=>change(4)} style={{minHeight:44,flexDirection:"row",alignItems:"center",gap:7}}>
-               <Icon name="House" size={16} color={v.muted}/><Text style={muted}>{tr("首页","Home")}</Text>
-              </Pressable>
-              {!!folder&&<><Icon name="ChevronRight" size={14} color={v.muted}/><Text numberOfLines={1} style={{...muted,flexShrink:1}}>{folder.title||folder.name}</Text></>}
-            </View> : current.pages.length > 1 ? current.pages.map((id,i) => (
+            {taskPage||chatPage ? <Text accessibilityRole="header" style={{fontSize:uiSize(theme,22),fontWeight:"600",color:v.ink}}>{current.title}</Text> : current.pages.length > 1 ? current.pages.map((id,i) => (
               <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:filter===id}} onPress={()=>change(id)}
                 style={{minHeight:44,justifyContent:"center",paddingVertical:10,paddingHorizontal:small?7:11,borderBottomWidth:2,borderColor:filter===id?v.emphasis:"transparent"}}>
                 <Text style={{fontSize:uiSize(theme,14),fontWeight:filter===id?"600":"400",color:filter===id?v.emphasis:c.foregroundMuted}}>{current.labels[i]}</Text>
@@ -318,17 +317,17 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
             )) : <Text style={{fontSize:uiSize(theme,22),fontWeight:"700",color:c.foreground}}>{tr("设置","Settings")}</Text>}
           </View>
           {filter!==7 && filter!==6 && <View style={{
-            width:small?"100%":taskPage?248:204,flexDirection:"row",gap:8,paddingHorizontal:11,alignItems:"center",borderRadius:12,minHeight:44,borderWidth:1,borderColor:v.line,backgroundColor:c.surface0,
+            width:small?"100%":taskPage||chatPage?248:204,flexDirection:"row",gap:8,paddingHorizontal:11,alignItems:"center",borderRadius:12,minHeight:44,borderWidth:1,borderColor:v.line,backgroundColor:c.surface0,
           }}>
             <Icon name="Search" size={15} color={c.foregroundMuted}/>
             <TextInput value={q} onChangeText={set} accessibilityLabel={tr("搜索","Search")}
-              placeholder={filter===5||filter===8||filter===9?tr("搜索文件","Search files"):filter===10?tr("搜索任务和待审阅资料","Search tasks and reviews"):filter===4?tr("搜索对话","Search chats"):tr("搜索文件夹或文件","Search folders or files")}
+              placeholder={filter===5||filter===8||filter===9?tr("搜索文件","Search files"):filter===10?tr("搜索任务和待审阅资料","Search tasks and reviews"):filter===4||chatPage?tr("搜索对话","Search chats"):tr("搜索文件夹或文件","Search folders or files")}
               placeholderTextColor={c.foregroundMuted}
               style={{minWidth:0,flex:1,fontSize:uiSize(theme,13),color:c.foreground,paddingVertical:8}}/>
             {!!q && <Pressable accessibilityRole="button" accessibilityLabel={tr("清除","Clear")} style={{minHeight:44,minWidth:44,alignItems:"center",justifyContent:"center"}} onPress={()=>set("")}><Icon name="X" size={15} color={c.foregroundMuted}/></Pressable>}
           </View>}
         </View>
-        {filter===10?<>{spaces.map(s=><Planner key={s.key} folder={s.id} term={term} focus={setDetail} {...{theme,host,navigation}}/>)}{!detail&&<Inbox key={host.id+scoped} folder={scoped} {...{theme,host,navigation,term}}/>}</>:filter===9?<Catalog scoped={!!scoped} key={host.id+scoped} {...{theme,host,navigation,term,small}} ids={spaces.map(s=>s.id)}/>:filter === 7 ? (
+        {filter===10?<>{spaces.map(s=><Planner key={JSON.stringify([s.key,params.focusId])} folder={s.id} term={term} hideHeading={taskPage&&spaces.length===1} focus={setDetail} {...{theme,host,navigation}}/>)}{!detail&&<Inbox key={host.id+scoped} folder={scoped} {...{theme,host,navigation,term}}/>}</>:filter===9?<Catalog scoped={!!scoped} key={host.id+scoped} {...{theme,host,navigation,term,small}} ids={spaces.map(s=>s.id)}/>:filter === 7 ? (
           <Search
             key={JSON.stringify([host.id,scoped,params.focusId])}
             ids={spaces.map((w) => w.id)}
@@ -353,7 +352,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
             navigation={navigation}
             term={term}
           />
-        ) : filter === 4 ? (
+        ) : filter === 4 || chatPage ? (
           <Activity folder={scoped}
             theme={theme}
             host={host}

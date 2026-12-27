@@ -32,3 +32,14 @@ fields=[a];update();assert.equal(a.placeholder,hint);
 attached=false;update();assert.equal(a.placeholder,zh);
 assert.equal(a.value,"draft not sent");stop();assert(disconnected);
 console.log("Web composer: scoped hint, third-party prompt, pane ambiguity, reparent and teardown passed");
+
+let css="",removed=false;
+const panel={querySelector:()=>({querySelector:()=>({})})};
+const doc={createElement:()=>({remove(){removed=true}}),head:{append(style){css=style.textContent}}};
+assert.equal(foldFooter({closest:()=>null,ownerDocument:doc}),undefined);
+assert.equal(css,"");
+const restore=foldFooter({closest:()=>panel,ownerDocument:doc});
+assert.match(css,/wide-shell.*folio-fold-tools.*workspace-pane-main.*folio-composer.*composer-dock-header.*changes-primary-cta/);
+assert.doesNotMatch(css,/plugin-|permission|sidebar-footer-bottom-line"\],/);
+restore();
+assert.equal(removed,true);

@@ -1,3 +1,4 @@
+import {workspaceLabel} from "./folder-order";
 import {tr} from "./lang";
 import {deliveries,deliveryKey} from "../shared/deliveries";
 import {Deliveries} from "./deliveries";
@@ -274,7 +275,7 @@ export function Results(props: Base & { folder?:string;term: string;find?:()=>vo
       (!props.folder||props.folder===w.id)&&!w.background &&
       !w.archivingAt &&
       [...records(w.metadata),...manualRecords(w.metadata)].some((r) =>
-        [w.projectDisplayName || w.title || w.name || tr("工作区","Workspace"), r.path]
+        [workspaceLabel(w) || tr("工作区","Workspace"), r.path]
           .join(" ")
           .toLowerCase()
           .includes(props.term),
@@ -310,7 +311,7 @@ function Group(props: Base & { id: string; term: string }) {
   const [selected,select] = useState<string[]>(back?.paths??[]);
   const [draft,setDraft] = useState<{paths:string[];directory:string}|null>(null);
   if (!w || w.hostId !== props.host.id) return null;
-  const name = w.projectDisplayName || w.title || w.name || tr("工作区","Workspace");
+  const name = workspaceLabel(w) || tr("工作区","Workspace");
   const all=[...records(w.metadata),...manualRecords(w.metadata)].map(r=>({...r,path:locate(data,r.path)}));
   const paths=selected.filter(p=>all.some(r=>r.path===p));
   const c=props.theme.colors,v=palette(c);
@@ -589,7 +590,7 @@ type RecentEntry={workspace:string;name:string;path:string;at:number;field:strin
 function ObserveRecent({id,report}:{id:string;report:(id:string,rows:RecentEntry[])=>void}){
  const w=useWorkspace(id);
  const metadata=w?.metadata;
- const name=w?.projectDisplayName||w?.title||w?.name||tr("工作区","Workspace");
+ const name=workspaceLabel(w)||tr("工作区","Workspace");
  React.useEffect(()=>{
    if(!metadata){report(id,[]);return;}
    const old=new Set(revisionChains(metadata).flatMap(chain=>chain.slice(0,-1).map(r=>r.field)));

@@ -1,3 +1,4 @@
+import {workspaceLabel} from "./folder-order";
 import {documentTarget} from "./reader-target";
 import {useCatalog} from "./use-catalog";
 import {useWorkspaceLayout} from "@getpaseo/plugin/client";
@@ -58,7 +59,7 @@ function WorkspaceName({
           fontWeight: "500",
         }}
       >
-        {w?.title || w?.name || refValue.id}
+        {workspaceLabel(w) || refValue.id}
       </Text>
       <Text
         numberOfLines={1}
@@ -652,7 +653,7 @@ export function LaunchTask({
         {!inlineAgent&&<View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:6,marginBottom:2,justifyContent:"space-between"}}>
           {!(banner&&spaces.length===1)&&btn(
             snapshot
-              ? tr("工作区 · ","Workspace · ") + (snapshot.title || snapshot.name || space)
+              ? tr("工作区 · ","Workspace · ") + (workspaceLabel(snapshot) || space)
               : tr("选择文件夹","Choose folder"),
             () => toggle("workspace"),
             !!created || !!lockedWorkspace || spaces.length===1,

@@ -1,3 +1,4 @@
+import {workspaceLabel} from "./folder-order";
 import {tr} from "./lang";
 import {documentTarget} from "./reader-target";
 import {uiSize} from "./visual";
@@ -22,7 +23,7 @@ type Props=Pick<PluginScreenProps,"host"|"theme"|"navigation">&{ids:string[];ter
 function Folder({id,active,choose,theme}:{id:string;active:boolean;choose:()=>void;theme:Props["theme"]}){
  const w=useWorkspace(id),v=palette(theme.colors);
  return <Pressable accessibilityRole="button" accessibilityState={{selected:active}} onPress={choose} style={{padding:10,backgroundColor:active?v.soft:"transparent",borderRadius:10,flexDirection:"row",gap:7,alignItems:"center",maxWidth:"100%"}}>
-  <Icon name="Folder" color={v.emphasis} size={20}/><Text numberOfLines={1} style={{color:v.ink,flexShrink:1}}>{w?.title||w?.name||w?.projectDisplayName||tr("文件夹","Folders")}</Text>
+  <Icon name="Folder" color={v.emphasis} size={20}/><Text numberOfLines={1} style={{color:v.ink,flexShrink:1}}>{workspaceLabel(w)||tr("文件夹","Folders")}</Text>
  </Pressable>;
 }
 function fileDescription(path:string){
@@ -88,7 +89,7 @@ function Files({id,host,navigation,theme,small,term,lock,scoped}:Props&{id:strin
  return <View style={{backgroundColor:c.surface0,borderWidth:1,borderColor:v.line,borderRadius:17,overflow:"hidden"}}>
   <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:10,padding:17,backgroundColor:v.canvas}}>
     <Icon name="Folder" size={18} color={v.emphasis}/>
-    <Text style={{color:v.ink,fontWeight:"600",fontSize:uiSize(theme,15),flexShrink:1}} numberOfLines={1}>{scoped?tr("资料","References"):w.projectDisplayName||w.title||w.name}</Text>
+    <Text style={{color:v.ink,fontWeight:"600",fontSize:uiSize(theme,15),flexShrink:1}} numberOfLines={1}>{scoped?tr("资料","References"):workspaceLabel(w)}</Text>
     <Text style={{color:c.foregroundMuted,fontSize:uiSize(theme,13)}}>{data?visible.length+tr(" 份"," files"):""}</Text>
     <View style={{flexGrow:1}}/>
     {!draft&&data&&selected.length>0&&<>

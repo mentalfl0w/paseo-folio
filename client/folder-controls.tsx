@@ -1,3 +1,4 @@
+import {workspaceLabel} from "./folder-order";
 import {tr} from "./lang";
 import {uiSize,leading} from "./visual";
 import React,{useState,useRef} from "react";
@@ -67,7 +68,7 @@ export function FolderActions({folder,theme,close}:{folder:WorkspaceRef;theme:Th
 function Choice({folder,choose,theme,selected}:{folder:WorkspaceRef;choose:()=>void;theme:Theme;selected:boolean}){
  const w=useWorkspace(folder),c=theme.colors,v=palette(c);
  if(!w)return null;
- const title=w.title||w.name;
+ const title=workspaceLabel(w);
  return <Pressable accessibilityRole="button" accessibilityLabel={tr("切换至 ","Switch to ")+title} onPress={choose}
   style={{backgroundColor:selected?v.soft:"transparent",flexDirection:"row",alignItems:"center",padding:9,borderRadius:9,gap:9}}>
   <Icon name={w.pinnedAt?"Pin":"Folder"} color={v.emphasis} size={16}/>

@@ -14,7 +14,7 @@ import {reveal,chatTabs} from "./passage";
 import {Deliveries} from "./deliveries";
 import {records} from "./result-records";
 import {LaunchTask} from "./launch-task";
-type Props=Pick<PluginScreenProps,"theme"|"host"|"navigation">&{folder:string;term?:string;focus:(active:boolean)=>void};
+type Props=Pick<PluginScreenProps,"theme"|"host"|"navigation">&{folder:string;term?:string;hideHeading?:boolean;focus:(active:boolean)=>void};
 const row={flexDirection:"row" as const,alignItems:"center" as const,flexWrap:"wrap" as const,gap:8};
 function Session({folder,host,navigation,theme,id}:Props&{id:string}){
  const agent=useAgent(id),layout=useWorkspaceLayout(folder);
@@ -139,7 +139,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
     <Text style={muted}>{home?tr("返回首页","Back to home"):tr("任务列表","Task list")}</Text>
   </Pressable>:(
   <View style={{...row,justifyContent:"space-between"}}>
-   <Text accessibilityRole="header" style={{...normal,fontSize:uiSize(theme,home?19:22),lineHeight:leading(theme,30),fontWeight:"600"}}>{tr("我的任务","My tasks")}</Text>
+   {!props.hideHeading&&<Text accessibilityRole="header" style={{...normal,fontSize:uiSize(theme,home?19:22),lineHeight:leading(theme,30),fontWeight:"600"}}>{tr("我的任务","My tasks")}</Text>}
    <View style={row}>
     {!props.term&&rows.length>visible.length&&action(tr("查看全部","View all"),()=>expand(true))}
     {!props.term&&all&&action(tr("收起","Show less"),()=>expand(false))}

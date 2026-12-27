@@ -89,10 +89,14 @@ export function foldFooter(anchor:HTMLElement){
   // "More tools" restores native shortcuts and both optional gallery links.
   const panelRoot='[data-testid="agent-list-panel"]:has([data-testid="folio-fold-tools"]):has([data-testid="folio-navigation"])';
   const root='[data-testid="agent-list-panel"]:has([data-testid="folio-fold-tools"]) [data-testid="sidebar-footer"]';
+  // Limit the reversible Git shortcuts to a desktop pane with Folio's own composer.
+  const dock='[data-testid="wide-shell"]:has([data-testid="folio-fold-tools"]) [data-testid="workspace-pane-main"]:has(:is([data-testid="folio-composer"],[data-testid="folio-composer-large"])) [data-testid="composer-dock-header"]';
   style.textContent=`
+    ${dock} button:is([data-testid="changes-primary-cta"],[data-testid="changes-primary-cta-caret"],[data-testid="workspace-open-in-editor-primary"],[data-testid="workspace-open-in-editor-caret"],[data-testid="workspace-scripts-button"]),
+    ${panelRoot} [data-testid^="worktree-setup-callout-"],
     ${panelRoot} :is([data-testid="sidebar-search"],[data-testid="sidebar-global-new-workspace"],[data-testid="sidebar-add-project"]) {display:none!important}
     ${root} [data-testid="sidebar-footer-bottom-line"] > :is([data-testid="sidebar-hosts-trigger"],[data-testid="sidebar-schedules"],[data-testid="sidebar-archived"],[data-testid="sidebar-usage-icon"]),
-    ${root} [data-testid="sidebar-footer-bottom-line"],
+    ${root} [data-testid="sidebar-footer-bottom-line"] :is([data-testid="sidebar-help"],[data-testid="sidebar-settings"]),
     ${root} [data-testid="sidebar-usage"] {display:none!important}
   `;
   anchor.ownerDocument.head.append(style);

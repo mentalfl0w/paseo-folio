@@ -1,3 +1,4 @@
+import {forget} from "./browse-state";
 import {tr} from "./lang";
 import {CommandPanel} from "./command-panel";
 import {bindPassages,clearSources,savedSources,reveal,type Passage} from "./passage";
@@ -146,16 +147,26 @@ function ChatTools({pop,large,resize,files,web}:{files:boolean;web:boolean;pop:P
     return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run}
       style={({pressed})=>({flexDirection:"row",alignItems:"center",minHeight:48,gap:12,paddingHorizontal:14,borderRadius:10,backgroundColor:pressed?v.soft:"transparent"})}>
       <Icon name={icon} size={ui+3} color={v.emphasis}/>
-      <Text style={{fontSize:ui,color:v.ink}}>{label}</Text>
+      <Text style={{fontSize:ui,flexShrink:1,color:v.ink}}>{label}</Text>
     </Pressable>;
   }
-  return <View style={{padding:6,minWidth:210}}>
+  function visit(section:"files"|"outputs"|"pending"){
+    forget(pop.host.id);
+    pop.close();
+    pop.openScreen({screenId:"home",params:{section,folder:pop.workspaceId,focusId:String(Date.now())}});
+  }
+  return <ScrollView style={{maxHeight:410}} contentContainerStyle={{padding:6,minWidth:210}}>
     {files&&item(tr("引用文件","Attach reference"),"Files",()=>open("file"))}
     {item(tr("办公模板","Templates"),"FileText",()=>open("templates"))}
     {item(tr("技能与命令","Skills and commands"),"Sparkles",()=>open("skills"))}
     {web&&item(tr("引用来源","Sources"),"Quote",()=>open("sources"))}
     {web&&item(large?tr("恢复字号","Reset text size"):tr("放大字号","Larger text"),"Type",()=>{pop.close();resize()})}
-  </View>;
+    {web&&pop.workspaceId&&<View style={{borderTopWidth:1,borderColor:v.line,marginTop:4,paddingTop:4}}>
+      {item(tr("工作区文件","Workspace files"),"Files",()=>visit("files"))}
+      {item(tr("成果","Deliverables"),"Files",()=>visit("outputs"))}
+      {item(tr("任务","Tasks"),"ListChecks",()=>visit("pending"))}
+    </View>}
+  </ScrollView>;
 }
 export function OfficeInput(props:PluginComposerPillItemProps){
   const anchor=useRef<View>(null),files=useFiles(props),active=!!files;
@@ -197,7 +208,7 @@ export function OfficeInput(props:PluginComposerPillItemProps){
   
   return <View ref={anchor} collapsable={false} testID={large?"folio-composer-large":"folio-composer"} style={{flexDirection:"row",alignItems:"center",gap:6}}>
     {!!warning&&<Text accessibilityLiveRegion="polite" style={{fontSize:uiSize(props.theme,14),color:props.theme.colors.foreground}}>{warning}</Text>}
-    <ComposerPill icon="SlidersHorizontal" label={tr("工具","Tools")} onPress={()=>props.openPopover(function Panel(pop){
+    <ComposerPill icon="SlidersHorizontal" label={tr("办公工具","Office tools")} onPress={()=>props.openPopover(function Panel(pop){
       return <ChatTools pop={pop} large={large} resize={resize} files={!!files} web={web}/>;
     })}/>
   </View>;

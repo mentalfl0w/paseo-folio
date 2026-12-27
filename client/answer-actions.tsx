@@ -90,8 +90,8 @@ export function AnswerActions({agentId,host,theme}:PluginChatFooterItemProps){
       {button(tr("复制回答","Copy response"),"Copy",()=>{void copyText(body).then(()=>say(tr("已复制回答","Response copied")),()=>say(tr("复制失败，请选中文字后复制。","Copy failed. Select the text and copy manually.")))})}
       {composers.length===1&&typeof location!=="undefined"&&button(tr("引用回答","Quote response"),"Quote",quote)}
       {button(tr("重新生成","Regenerate"),"RefreshCw",()=>{say("");show("retry")})}
-      {!!row.question.trim()&&button(tr("编辑提问","Edit prompt"),"Pencil",()=>{say("");edit(row.question);show("edit")})}
-      <View style={{display:"none"}} testID={more?"folio-native-open":"folio-native-folded"}>
+      {more&&!!row.question.trim()&&button(tr("编辑提问","Edit prompt"),"Pencil",()=>{say("");edit(row.question);show("edit")})}
+      <View testID={more?"folio-native-open":"folio-native-folded"}>
         {button(more?tr("收起","Collapse"):tr("更多","More"),"Ellipsis",()=>expand(x=>!x))}
       </View>
     </View>:<View style={{backgroundColor:v.canvas,padding:14,gap:10,borderRadius:14,borderColor:v.line,borderWidth:1}}>

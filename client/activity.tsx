@@ -43,8 +43,8 @@ export function Activity(props: Props) {
           }}
         >
           {props.term
-            ? tr("没有匹配的任务","No matching tasks")
-            : tr("这里会保留最近的任务，方便你随时接着做。","Your recent tasks will appear here.")}
+            ? tr("没有匹配的对话","No matching chats")
+            : tr("这个工作区还没有对话。","No chats in this workspace yet.")}
         </Text>
       )}
       {agents.map((a) => (
@@ -88,15 +88,10 @@ function Task({
         </View>
         <Pressable accessibilityRole="button" onPress={()=>navigation?navigation.openAgent({agentId:a.id,serverId:host.id}):toggle(!expanded)} style={{flex:1,minWidth:0,gap:5}}>
           <Text numberOfLines={2} style={{color:c.foreground,fontSize:uiSize(theme,14),fontWeight:"600"}}>{a.title||a.provider}</Text>
-          <Text numberOfLines={1} style={{color:c.foregroundMuted,fontSize:uiSize(theme,12)}}>{a.cwd.split(/[\/]/).pop()} · {status} · {new Date(a.lastActivityAt).toLocaleString(tr("zh-CN","en-US"),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</Text>
+          <Text numberOfLines={2} style={{color:c.foregroundMuted,fontSize:uiSize(theme,12)}}>{a.provider} · {status} · {new Date(a.lastActivityAt).toLocaleString(tr("zh-CN","en-US"),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</Text>
           
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>toggle(!expanded)} style={{padding:10,flexDirection:"row",alignItems:"center",gap:4}}><Text style={{fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{expanded?tr("收起","Collapse"):tr("查看请求","View request")}</Text><Icon name={expanded?"ChevronUp":"ChevronDown"} size={15} color={c.foregroundMuted}/></Pressable>
-        {navigation && <Pressable accessibilityRole="button" accessibilityLabel={closed?tr("查看历史对话","View chat history"):a.status==="error"?tr("返回对话查看错误","Open chat to see error"):tr("打开对话","Open chat")}
-          onPress={()=>navigation.openAgent({agentId:a.id,serverId:host.id})}
-          style={({pressed})=>({width:34,height:34,borderRadius:7,alignItems:"center",justifyContent:"center",backgroundColor:pressed?v.tint:c.surface1})}>
-          <Icon name="ArrowRight" size={17} color={v.ink}/>
-        </Pressable>}
+        <Pressable accessibilityRole="button" accessibilityLabel={(expanded?tr("收起","Collapse"):tr("查看请求","View request"))+" · "+(a.title||a.provider)} accessibilityState={{expanded}} onPress={()=>toggle(!expanded)} style={{padding:10,flexDirection:"row",alignItems:"center",gap:4}}><Text style={{fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{expanded?tr("收起","Collapse"):tr("查看请求","View request")}</Text><Icon name={expanded?"ChevronUp":"ChevronDown"} size={15} color={c.foregroundMuted}/></Pressable>
       </View>
       <RecentLinks id={a.workspaceId} agent={a.id} {...{theme,host,navigation}} live={a.status==="running"||a.status==="initializing"}/>
       {expanded && (
