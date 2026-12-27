@@ -19,6 +19,7 @@ export const previewRpc=defineRpc({name:"folio.review.preview",input:mergeInput,
 export const mergeRpc=defineRpc({name:"folio.version.merge",input:mergeInput,output:z.object({
  path:z.string(),collected:z.boolean()
 })});
+export function mergeLimit(path:string){return path.endsWith(".docx")?60:12}
 export function supported(path:string,{before,after}:Change){
  if(path.endsWith(".docx"))return [before,after].every(b=>!b||/^正文 \d+( · 标题)?$/.test(b.location));
  if(!before||!after||before.location!==after.location)return false;

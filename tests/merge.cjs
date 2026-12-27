@@ -46,6 +46,34 @@ async function lines(data){
   const revise=await pair("docx",await doc(["甲","删除此段","乙","丙"]),await doc(["甲","乙","增加内容","丙"]));
   assert.deepEqual(await lines(await revise([false,true],"insert.docx")),["计划","甲","删除此段","乙","增加内容","丙"]);
   assert.deepEqual(await lines(await revise([true,false],"delete.docx")),["计划","甲","乙","丙"]);
+  // A replacement inside a bold run and a distant single-character edit.
+  // The latter is ambiguous if all paragraphs are shortened indiscriminately.
+  async function richCopy(time,years){
+   const source=await doc(["发送时间",...Array.from({length:145},(_,i)=>"第一组材料 "+i),"回访记录保留"+years+"年。"]);
+   const zip=await JSZip.loadAsync(source),part="word/document.xml";
+   const original=await zip.file(part).async("string");
+   zip.file(part,original.replace("发送时间",'首批样品将在</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>'+time+'</w:t></w:r><w:r><w:t>送达。'));
+   return zip.generateAsync({type:"nodebuffer"});
+  }
+  const base=await richCopy("周四上午","一"),proposal=await richCopy("周三下午","三");
+  const rich=await pair("docx",base,proposal);
+  const merged=await JSZip.loadAsync(await rich([true,true],"rich.docx")),source=await JSZip.loadAsync(base);
+  for(const [key,file] of Object.entries(source.files)){
+    if(file.dir)continue;
+    if(key==="word/document.xml"){
+      const original=await file.async("string");
+      assert.equal(await merged.file(key).async("string"),original.replace("周四上午","周三下午").replace("回访记录保留一年","回访记录保留三年"));
+    }else assert.deepEqual(await merged.file(key).async("uint8array"),await file.async("uint8array"));
+  }
+  assert.equal(hash(await fs.readFile(path.join(dir,"manual.docx"))),hash(base));
+  assert.equal(hash(await fs.readFile(path.join(dir,"ai.docx"))),hash(proposal));
+  const many=Array.from({length:24},(_,i)=>"事项 "+i+" 待定");
+  const next=many.map(t=>t.replace("待定","已确认"));
+  next.splice(6,0,"新增一项");next.splice(20,1);
+  const multi=await pair("docx",await doc(many),await doc(next));
+  const diff=load("server/version-diff.ts").align(...[many,next].map(values=>values.map(text=>({text,location:""}))));
+  assert(diff.changes.length>12);
+  assert.deepEqual(await lines(await multi(diff.changes.map(()=>true),"multi.docx")),["计划",...next]);
   const book=x=>execute({kind:"xlsx",name:"x.xlsx",sheets:[{name:"明细",rows:[["数值"],[x],[x+2]]}]});
   async function explicitNumbers(bytes){
     const pack=await JSZip.loadAsync(bytes),part="xl/worksheets/sheet1.xml";

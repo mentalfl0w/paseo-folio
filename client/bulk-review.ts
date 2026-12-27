@@ -1,8 +1,9 @@
 import {tr} from "./lang";
-import {supported} from "../shared/merge";
+import {mergeLimit,supported} from "../shared/merge";
 import type {Change} from "../shared/version-diff";
 export function bulkBlock(path:string,changes:Change[]){
- if(changes.length>12)return tr("一次最多接受 12 处，请逐项选择。","Select up to 12 edits at a time.");
+ if(changes.length>60)return tr("比较不完整","Incomplete comparison");
+ if(changes.length>mergeLimit(path))return tr("一次最多接受 12 处，请逐项选择。","Select up to 12 edits at a time.");
  if(changes.some(c=>!supported(path,c)))return tr("含公式或结构变化，请逐项确认。","Review formula and structural changes individually.");
  return "";
 }
