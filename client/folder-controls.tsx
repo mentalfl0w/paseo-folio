@@ -1,3 +1,4 @@
+import {WorkspacePrefs} from "./workspace-prefs";
 import {workspaceLabel} from "./folder-order";
 import {tr} from "./lang";
 import {uiSize,leading} from "./visual";
@@ -24,9 +25,11 @@ export function readFlag(value: unknown) {
 type Theme=PluginHostProps["theme"];
 export function FolderActions({folder,theme,close}:{folder:WorkspaceRef;theme:Theme;close:()=>void}){
  const api=usePaseo(),w=useWorkspace(folder),c=theme.colors,v=palette(c);
+ const [prefs,configure]=useState(false);
  const [editing,edit]=useState(false),[value,set]=useState(w?.title||w?.name||"");
  const [error,fail]=useState(""),[busy,wait]=useState(false);
  if(!w)return null;
+ if(prefs)return <WorkspacePrefs theme={theme} folder={folder} close={close}/>;
  const pinned=!!w.pinnedAt, favorite=readFlag(w.metadata["paseo-folio"]);
  async function run(action:"pin"|"name"|"reset"|"favorite"){
   if(busy)return;
@@ -58,7 +61,7 @@ export function FolderActions({folder,theme,close}:{folder:WorkspaceRef;theme:Th
   <Text selectable numberOfLines={3} style={{fontSize:uiSize(theme,12),lineHeight:leading(theme,17),color:c.foregroundMuted}}>{w.directory}</Text>
   <View style={{flexDirection:"row",gap:5,flexWrap:"wrap"}}>
    {editing?<>{option(tr("保存","Save"),()=>void run("name"),true)}{w.title&&option(tr("恢复原名","Restore original name"),()=>void run("reset"))}{option(tr("取消","Cancel"),close)}</>:
-    <>{favorite!==null&&option(favorite?tr("取消收藏","Remove favorite"):tr("收藏文件夹","Favorite folder"),()=>void run("favorite"))}
+    <>{option(tr("工作区偏好","Workspace preferences"),()=>configure(true))}{favorite!==null&&option(favorite?tr("取消收藏","Remove favorite"):tr("收藏文件夹","Favorite folder"),()=>void run("favorite"))}
     {option(pinned?tr("取消置顶","Unpin"):tr("置顶","Pin"),()=>void run("pin"))}{option(tr("重命名","Rename"),()=>edit(true))}</>}
   </View>
   {!!error&&<Text accessibilityRole="alert" style={{color:c.foreground}}>{error}</Text>}

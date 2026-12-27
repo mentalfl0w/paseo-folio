@@ -1,3 +1,8 @@
+import {Recall,takeQuery,revealMessage,type RecallView} from "./recall";
+import {WorkspacePrefs} from "./workspace-prefs";
+import {modelKey,modelSchema,workspaceNote,contextText,sourceText,type MemoryHit} from "../shared/recall";
+import {shelf} from "./shelf";
+import {mapShelf,anchorKey} from "./locations";
 import {sentKey} from "../shared/attachment";
 import {cardWidth,fileKind,formatSize,groupFiles} from "./attachment-layout";
 import {AttachmentView,Thumbnail} from "./attachment-view";
@@ -39,6 +44,8 @@ import {
 import { available, models, type Provider } from "./readiness";
 import { searchRpc, type Hit, type Result } from "../shared/search";
 import { conversationTitle, creationKey, taskPrompt, validSkill } from "./launch";
+// Keep references in memory only, like local file drafts.
+const pastDrafts=new Map<string,MemoryHit>();
 type Props = Pick<PluginScreenProps, "host" | "theme" | "navigation"> & {
   spaces: readonly WorkspaceRef[];
   compact?: boolean;
@@ -138,7 +145,7 @@ export function LaunchTask({
     });
     return ()=>cancelAnimationFrame(frame);
   },[menuOpen,banner]);
-  const pref = useDefaultModel(host.id),
+  const globalPref = useDefaultModel(host.id),
     manual = useRef(false);
   const lock = useRef(false),
     serial = useRef(0),
@@ -146,6 +153,9 @@ export function LaunchTask({
   useEffect(()=>{if(!space&&spaces.length===1)setSpace(spaces[0].id)},[space,spaces]);
   const w = spaces.find((s) => s.id === space && s.hostId === host.id);
   const snapshot = useWorkspace(w ?? "");
+  const stored=snapshot?.metadata[modelKey];
+  const pref=React.useMemo(()=>modelSchema.safeParse(stored).data??globalPref,[stored,globalPref]);
+  useEffect(()=>{manual.current=false},[host.id,space]);
   const directory = snapshot?.directory || "";
   const layout=useWorkspaceLayout(space);
   const filesKey=attachmentKey(space===draftFolder?draft:"",directory);
@@ -153,6 +163,25 @@ export function LaunchTask({
   const localKey=home&&directory?JSON.stringify([host.id,space,directory]):"";
   const sendFile=useRpc(uploadRpc);
   const [uploading,progress]=useState(0);
+  const historyView=React.useMemo(()=>({current:undefined as RecallView|undefined}),[localKey,menu,focusId]);
+  const [historyQuery,setHistoryQuery]=useState("");
+  const [citation,setCitation]=useState(()=>({key:localKey,hit:pastDrafts.get(localKey)}));
+  function cite(hit?:MemoryHit){
+    if(hit&&localKey)pastDrafts.set(localKey,hit);else pastDrafts.delete(localKey);
+    if(pastDrafts.size>20)pastDrafts.delete(pastDrafts.keys().next().value!);
+    setCitation({key:localKey,hit});
+  }
+  const [omitted,omit]=useState("");
+  const note=localKey&&omitted!==localKey?workspaceNote(snapshot?.metadata):"";
+  const quote=citation.key===localKey?citation.hit:pastDrafts.get(localKey);
+  useEffect(()=>{
+    if(!home||!w)return;
+    const term=takeQuery(host.id,w.id);
+    if(term){setHistoryQuery(term);show("history")}
+  },[home,host.id,space,!!w,focusId]);
+  function openOriginal(hit:MemoryHit){
+    show("");navigation?.openAgent({agentId:hit.agent,serverId:host.id});revealMessage(hit);
+  }
   const [local,update]=useState(()=>({key:localKey,items:localFiles(localKey)}));
   const uploads=localKey?(local.key===localKey?local.items:localFiles(localKey)):[];
   const [chosen,choose]=useState<{scope:string;command:string;entry:Entry;arg:string}>();
@@ -198,7 +227,8 @@ export function LaunchTask({
     setRefs({key:filesKey,items});
   };
   const {data:listing}=useCatalog(space,menu==="files"?directory:null);
-  const browse:Hit[]=(listing?.paths??[]).filter(path=>path.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(path=>({path,location:"",excerpt:""}));
+  const pinned=new Set(shelf(snapshot?.metadata??{}).pins.map(mapShelf(snapshot?.metadata[anchorKey],listing)));
+  const browse:Hit[]=(listing?.paths??[]).filter(path=>path.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).sort((a,b)=>Number(pinned.has(b))-Number(pinned.has(a))).map(path=>({path,location:"",excerpt:""}));
   function preview(r:Hit){
     if(!w||!directory)return;
     try{
@@ -233,7 +263,7 @@ export function LaunchTask({
       setProvider("");
       setModel("");
     }
-  }, [pref, providers, busy, created]);
+  }, [pref, providers, busy, created,space,host.id]);
   useEffect(() => {
     let live = true;
     wait(true);
@@ -338,7 +368,7 @@ export function LaunchTask({
     try {
       const body=[command,text.trim()].filter(Boolean).join(" ");
       const prompt =
-        taskPrompt(body,selected,command?"":skill,english()) +
+        taskPrompt(body,selected,command?"":skill,english()) + contextText(note,quote,english()) +
         (office && !legacy ? (route==="external"?tr("\n优先使用已授权的第三方工具，保留原件。","\nPrefer authorized third-party tools. Keep originals."):tr("\n优先使用内置办公工具，保留原件。","\nPrefer built-in office tools. Keep originals.")) : "") +
         (office && legacy ? "\n\n" + (route==="external"?externalInstruction+"\n\n"+externalOfficeInstruction:workInstruction+"\n\n"+officeInstruction) : "");
       const config = { provider: provider + "/" + model };
@@ -381,6 +411,7 @@ export function LaunchTask({
       started=true;markRecovered(false);
       sentDraft(draft,text);
       if(readFiles(filesKey)===selected)saveFiles(filesKey,[]);
+      cite(undefined);omit("");
       if(localFiles(localKey)===uploads)keep([]);
       choose(undefined);
       setCreated(agent.id);
@@ -417,7 +448,7 @@ export function LaunchTask({
   const inlineAgent=(banner||!!lockedWorkspace)&&spaces.length===1;
   const selectedModel=modelLabel(provider,options.find(m=>m.id===model)??{id:model});
   const ui=uiSize(theme,14);
-  const title=menu==="manual"?tr("手动指定技能","Enter skill name"):menu==="plus"?tr("添加附件和工具","Attachments and tools"):menu==="files"?shortcuts[0].title():menu==="templates"?shortcuts[1].title():menu==="skill"?shortcuts[2].title():menu==="workspace"?tr("选择工作区","Choose workspace"):tr("选择模型","Choose model");
+  const title=menu==="history"||menu==="quoted"?shortcuts[3].title():menu==="manual"?tr("手动指定技能","Enter skill name"):menu==="plus"?tr("添加附件和工具","Attachments and tools"):menu==="files"?shortcuts[0].title():menu==="templates"?shortcuts[1].title():menu==="skill"?shortcuts[2].title():menu==="workspace"?tr("选择工作区","Choose workspace"):tr("选择模型","Choose model");
 
   function tool(icon:string,label:string,run:()=>void,hint=""){
     return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:12,padding:10,minHeight:46,borderRadius:9,backgroundColor:pressed?c.surface2:"transparent"})}>
@@ -429,10 +460,10 @@ export function LaunchTask({
       <Icon name="ChevronRight" size={ui} color={v.muted}/>
     </Pressable>
   }
-  function card(key:string,path:string,detail:string,remove:()=>void,ref?:Hit,index?:number,action?:()=>void){
+  function card(key:string,path:string,detail:string,remove:()=>void,ref?:Hit,index?:number,action?:()=>void,symbol?:string){
     const local=index!==undefined?uploads[index].file:undefined;
     const body=<View style={{paddingVertical:6,minHeight:50,flexDirection:"row",gap:8,alignItems:"center",paddingLeft:10,flexShrink:1}}>
-      {local&&local.size<=8*1024*1024&&/^image\/(png|jpeg|gif|bmp|webp)$/.test(local.type)?<Thumbnail file={local}/>:<Icon name={action?chosen?.entry.kind==="command"?"Terminal":"Sparkles":ref?"Quote":"FileText"} size={ui+2} color={v.muted}/>}
+      {local&&local.size<=8*1024*1024&&/^image\/(png|jpeg|gif|bmp|webp)$/.test(local.type)?<Thumbnail file={local}/>:<Icon name={symbol??(action?chosen?.entry.kind==="command"?"Terminal":"Sparkles":ref?"Quote":"FileText")} size={ui+2} color={v.muted}/>}
       <View style={{flexShrink:1}}>
         <Text numberOfLines={1} ellipsizeMode="middle" style={{color:v.ink,fontSize:ui,lineHeight:Math.ceil(ui*1.35)}}>{action?path:path.split("/").pop()}</Text>
         <Text numberOfLines={1} ellipsizeMode="middle" style={muted}>{detail}</Text>
@@ -440,8 +471,8 @@ export function LaunchTask({
       </View>
     </View>;
     return <View key={key} style={{maxWidth:"100%",width:compact?"100%":cardWidth(ui),flexDirection:"row",alignItems:"center",backgroundColor:v.soft,borderRadius:9,borderWidth:1,borderColor:v.line,borderLeftWidth:3,borderLeftColor:v.muted}}>
-      <Pressable accessibilityRole="button" accessibilityLabel={(action?tr("编辑 ","Edit "):tr("预览 ","Preview "))+path} disabled={!!action&&(busy||!!created)} style={{flex:1}} onPress={action??(()=>ref?preview(ref):inspect(index))}>{body}</Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={action?(command?tr("移除命令","Remove command"):tr("移除技能","Remove skill")):tr("移除 ","Remove ")+path} disabled={busy||!!created}
+      <Pressable accessibilityRole="button" accessibilityLabel={(action&&!symbol?tr("编辑 ","Edit "):tr("预览 ","Preview "))+path} disabled={!!action&&(busy||!!created)} style={{flex:1}} onPress={action??(()=>ref?preview(ref):inspect(index))}>{body}</Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={action&&!symbol?(command?tr("移除命令","Remove command"):tr("移除技能","Remove skill")):tr("移除 ","Remove ")+path} disabled={busy||!!created}
         style={{minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center"}} onPress={remove}>
         <Icon name="X" size={16} color={v.muted}/>
       </Pressable>
@@ -468,8 +499,10 @@ export function LaunchTask({
           <Text style={{fontSize:ui,color:v.ink}}>{count+tr(" 个附件"," attachments")}</Text>
           <Icon name={expanded?"ChevronUp":"ChevronDown"} size={ui} color={v.muted}/>
         </Pressable>}
-        {!!(command||skill||(showCards&&count)) && (
+        {!!(quote||note||command||skill||(showCards&&count)) && (
           <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{maxHeight:2*Math.max(52,14+Math.ceil(ui*1.35)+leading(theme,19))+8}} contentContainerStyle={{flexDirection:"row",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+            {!!note&&card("note",tr("工作区说明","Workspace instructions"),note,()=>omit(localKey),undefined,undefined,()=>show("prefs"),"Notebook")}
+            {!!quote&&card("past",tr("历史对话","Past chat"),quote.title,()=>cite(undefined),undefined,undefined,()=>show("quoted"),"History")}
             {!!command&&chosen&&card("selected-command",chosen.entry.name.replace(/^skill:/,""),
               entryLabel(chosen.entry)+" · "+(chosen.arg||provider),()=>choose(undefined),undefined,undefined,()=>show("skill"))}
             {!!skill&&card("manual-skill",skill,tr("技能","Skill")+" · "+provider,()=>setSkill(""),undefined,undefined,()=>show("manual"))}
@@ -557,13 +590,21 @@ export function LaunchTask({
             <Text style={muted}>{route==="external"?tr("第三方工具优先，内置工具后备。","Use plugins first, then built-in tools."):tr("内置检索、读取与 Office 生成优先。","Prefer built-in search, reading and Office tools.")} {tr("仅按已授予的权限访问当前文件夹。","Use only granted permissions in this folder.")}</Text></>}
           </View>
         )}
-        {!!menu&&<Modal title={title} open onOpenChange={opened=>{if(!opened)show("")}}>
+        {menu==="prefs"&&w&&<WorkspacePrefs theme={theme} folder={w} close={()=>show("")}/>}
+        {!!menu&&menu!=="prefs"&&<Modal title={title} open onOpenChange={opened=>{if(!opened)show("")}}>
           <Modal.Content>
+          {menu==="history"&&w&&<Recall view={historyView} key={space} workspace={space} theme={theme} initial={historyQuery} open={navigation?openOriginal:undefined}
+            quote={hit=>{cite(hit);show("");return true}}/>}
+          {menu==="quoted"&&quote&&<View style={{gap:12}}>
+            <ScrollView style={{maxHeight:320}}><Text selectable style={{color:v.ink,fontSize:ui,lineHeight:Math.ceil(ui*1.55)}}>{sourceText(quote,english())}</Text></ScrollView>
+            {navigation&&btn(tr("打开原对话","Open chat"),()=>openOriginal(quote))}
+          </View>}
           {menu==="plus"&&<View style={{gap:3}}>
             {home&&typeof document!=="undefined"&&tool("Paperclip",tr("上传文件或图片","Upload files or images"),attach,localKey?tr("发送时上传，每份不超过 25 MB","Upload on send · Up to 25 MB each"):tr("先选择工作区","Choose a workspace first"))}
             {tool(shortcuts[0].icon,shortcuts[0].title(),()=>show(w?"files":"workspace"),w?tr("从当前工作区选择","Choose from this workspace"):tr("先选择工作区","Choose a workspace first"))}
             {tool(shortcuts[1].icon,shortcuts[1].title(),()=>show("templates"))}
             {tool(shortcuts[2].icon,shortcuts[2].title(),()=>show(home?"skill":"manual"))}
+            {home&&tool(shortcuts[3].icon,shortcuts[3].title(),()=>{setHistoryQuery("");show(localKey?"history":"workspace")})}
           </View>}
           {menu==="templates"&&<DraftPanel theme={theme} back={()=>show("plus")} draft={text} insert={value=>{
             type(value);markRecovered(false);saveDraft(draft,value);show("");requestAnimationFrame(()=>input.current?.focus());return true;
@@ -595,6 +636,9 @@ export function LaunchTask({
             manual.current=true;if(provider!==id)setSkill("");setProvider(id);setModel(m);show("");
           }}/>
           <View style={{flexDirection:"row",gap:8,flexWrap:"wrap"}}>
+          {home&&w&&active&&modelValid&&btn(tr("设为工作区默认","Set as workspace default"),()=>{
+            void api.workspaces.ref(w).setMetadata({[modelKey]:{provider,model}}).then(()=>{manual.current=false;show("")}).catch(()=>{show("");fail(tr("未能保存默认模型","Could not save default model"))});
+          })}
           {validDefault(pref,providers)&&btn(tr("使用默认模型","Use default model"),()=>{
             manual.current=false;if(provider!==pref!.provider)setSkill("");setProvider(pref!.provider);setModel(pref!.model);show("");
           })}
@@ -682,7 +726,7 @@ export function LaunchTask({
                   >
                     <Text style={{ fontSize:uiSize(theme,15), color: c.foreground, fontWeight: "500" }}>
                       {checked ? "✓ " : "＋ "}
-                      {r.path.split("/").pop()}
+                      {pinned.has(r.path)&&tr("收藏 · ","Pinned · ")}{r.path.split("/").pop()}
                     </Text>
                     {r.path.includes("/")&&<Text numberOfLines={2} style={muted}>{r.path.slice(0,r.path.lastIndexOf("/"))}</Text>}
                     {!!r.excerpt&&r.location!=="文件名"&&<Text numberOfLines={2} style={muted}>{place(r.location)} · {r.excerpt}</Text>}

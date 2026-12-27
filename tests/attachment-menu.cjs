@@ -35,7 +35,7 @@ for(markers of [[],[marker,marker]]){
 }
 markers=[marker];observers.find(o=>o.el===doc.body).run();
 const group=list.children[1];
-assert.equal(group.children.length,5);
+assert.equal(group.children.length,6);
 group.children[1].onclick();
 assert.equal(selected,undefined);
 change();frame();
@@ -45,7 +45,7 @@ assert.equal(native.isConnected,true);
 cleanup();
 const off=setup(false);
 expanded=true;change();
-assert.equal(list.children.at(-1).children.length,4);
+assert.equal(list.children.at(-1).children.length,5);
 off();
 assert.equal(list.children.at(-1).isConnected,false);
 assert.ok(observers.every(o=>!o.el));

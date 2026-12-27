@@ -1,3 +1,4 @@
+import {ChatRecall,type RecallView} from "./recall";
 import {AttachmentView,type Attachment} from "./attachment-view";
 import {sentAttachments} from "./sent-attachments";
 import {sentFiles,sentKey,uploadHistory,type HistoryGroup} from "../shared/attachment";
@@ -166,9 +167,10 @@ function FileChoices(props:PluginComposerPillPopoverProps & {dialog?:boolean}){
     <Text style={{fontSize:ui-1,color:c.foregroundMuted}}>{paths.length>40||data?.partial?tr("仅显示部分文件，请缩小查找范围。","Partial results. Narrow your search."):data===null?tr("文件夹暂时不可用。","Folder unavailable."):multi?tr("更换搜索词后，已选文件会保留。","Selections are kept across searches."):tr("选择文件添加引用，确认后再发送。","Choose a file to reference. Review before sending.")}</Text>
   </View>;
 }
-function ChatTools({pop,large,resize,files,web,initial}:{initial?:Shortcut;files:boolean;web:boolean;pop:PluginComposerPillPopoverProps;large:boolean;resize:()=>void}){
-  const [browse,open]=useState<"sources"|"file"|"templates"|"skills"|null>(initial==="more"?null:initial??null);
+function ChatTools({pop,large,resize,files,web,initial,view}:{view?:React.MutableRefObject<RecallView|undefined>;initial?:Shortcut;files:boolean;web:boolean;pop:PluginComposerPillPopoverProps;large:boolean;resize:()=>void}){
+  const [browse,open]=useState<"sources"|"file"|"templates"|"skills"|"history"|null>(initial==="more"?null:initial??null);
   const ui=pop.theme.fontSize?.base??14,c=pop.theme.colors,v=palette(c);
+  if(browse==="history")return <ChatRecall pop={pop} view={view}/>;
   if(browse==="sources")return <Sources pop={pop} back={()=>open(null)}/>;
   if(browse==="file")return <FileChoices {...pop} dialog={!!initial}/>;
   if(browse)return <CommandPanel key={JSON.stringify([pop.host.id,pop.workspaceId,pop.agentId])} dialog={!!initial} pop={pop} skills={browse==="skills"} back={()=>open(null)}/>;
@@ -187,6 +189,7 @@ function ChatTools({pop,large,resize,files,web,initial}:{initial?:Shortcut;files
   return <ScrollView style={{maxHeight:395}} contentContainerStyle={{padding:5,minWidth:176}}>
     {!initial&&<>
     {files&&item(tr("引用文件","Reference a file"),"Files",()=>open("file"))}
+    {item(shortcuts[3].title(),"History",()=>open("history"))}
     {item(tr("办公模板","Templates"),"FileText",()=>open("templates"))}
     {item(tr("技能与命令","Skills and commands"),"Sparkles",()=>open("skills"))}
     </>}
@@ -265,6 +268,7 @@ export function OfficeInput(props:PluginComposerPillItemProps){
   
   const [merged,integrate]=useState(false);
   const [panel,open]=useState<Shortcut>();
+  const historyView=React.useMemo(()=>({current:undefined as RecallView|undefined}),[scope,panel]);
   useEffect(()=>{
     const el=anchor.current as unknown as HTMLElement;
     if(!web||!el)return;
@@ -284,7 +288,7 @@ export function OfficeInput(props:PluginComposerPillItemProps){
     })}/>}
     {panel&&<Modal title={shortcuts.find(x=>x.id===panel)!.title()} open onOpenChange={show=>{if(!show)close()}}>
       <Modal.Content>
-        <ChatTools initial={panel} pop={{...props,close}} large={large} resize={resize} files={active} web={web}/>
+        <ChatTools view={historyView} initial={panel} pop={{...props,close}} large={large} resize={resize} files={active} web={web}/>
       </Modal.Content>
     </Modal>}
   </View>;

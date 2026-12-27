@@ -6,6 +6,7 @@ export const shortcuts=[
   {id:"file",icon:"Files",title:()=>tr("引用文件","Reference a file")},
   {id:"templates",icon:"FileText",title:()=>tr("办公模板","Templates")},
   {id:"skills",icon:"Sparkles",title:()=>tr("技能与命令","Skills and commands")},
+  {id:"history",icon:"History",title:()=>tr("引用历史对话","Quote a past chat")},
   {id:"more",icon:"Ellipsis",title:()=>tr("更多办公工具","More office tools")},
 ] as const;
 export type Shortcut=typeof shortcuts[number]["id"];

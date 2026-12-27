@@ -60,6 +60,13 @@ Folio preserves existing run styles across ordinary text edits and estimates the
 
 ![A document open in Folio’s reader](docs/images/reader-en.png)
 
+## Reuse work across chats
+
+- On Home or in a chat, choose **+ → Quote a past chat**. Search by a phrase, check the excerpt and quote it into the draft. You can remove it before sending. The Office sidebar also offers message search for the current workspace. **Open chat** opens the source conversation. Exact positioning depends on whether Paseo has loaded the message.
+- Search covers user and assistant text in up to 50 recent chats in the same workspace and directory, up to five pages per chat. Archived chats, tool logs and background sessions are excluded. Partial results are marked. Folio does not build a separate transcript index.
+- In the workspace menu **… → Workspace preferences**, set instructions for new chats started from Home. Remove the instructions card to skip them once. In the Home model picker, choose **Set as workspace default** to remember the current provider and model. Pinned files appear first when choosing references. Select them to include them.
+- Agent search is off by default. Enabling it allows new compatible sessions to request up to six excerpts per search through `folio_chat_search`. These excerpts can reach the model provider. Turning it off blocks subsequent calls but cannot retract content already sent. Manual quoting works independently.
+
 ## What to expect
 
 | Area | Behavior |

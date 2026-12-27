@@ -1,3 +1,4 @@
+import {stageQuery,bindHistoryNavigation} from "./recall";
 import {readerLabels} from "./web-chrome";
 import {readerId} from "./reader-target";
 import {plans} from "../shared/plan";
@@ -174,6 +175,10 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
   </View>
   {actions&&<FolderActions theme={view.theme} folder={refValue} close={()=>manage(false)}/>}
   {visible&&<View style={{borderLeftWidth:1,borderColor:v.line,marginLeft:16,paddingLeft:6,gap:2}}>
+   {!!term&&on&&!!w.directory&&<Pressable accessibilityRole="button" accessibilityLabel={tr("搜索对话正文","Search chat messages")} onPress={()=>{
+     stageQuery(refValue.hostId,refValue.id,term);
+     openFolderPage(refValue,"new");if(view.layout.compact)view.dismiss();
+   }} style={{padding:10,minHeight:44,justifyContent:"center"}}><Text style={{color:c.foreground,fontSize:uiSize(view.theme,14)}}>{tr("搜索对话正文","Search chat messages")} →</Text></Pressable>}
    {!!term&&on&&!!w.directory&&<Pressable accessibilityRole="button" onPress={()=>{
      rememberSearch({page:7,host:refValue.hostId,workspace:refValue.id,directory:w.directory!,query:term.slice(0,100),paths:[]});
      openFolderPage(refValue,"files");
@@ -211,6 +216,7 @@ function WorkspaceTools({view,spaces}:{view:ViewProps;spaces:readonly WorkspaceR
  </View>
 }
 export function Conversations(view:ViewProps){
+ useEffect(()=>bindHistoryNavigation(view.navigation),[view.navigation]);
  const [q,search]=useState(""),c=view.theme.colors,active=view.active.workspace;
  const recentHost=useSyncExternalStore(subscribe,()=>activeHost);
  const [favorites,filter]=useState(false);
