@@ -10,18 +10,33 @@ Folio turns a folder in [Paseo](https://paseo.sh) into a workspace for reading d
 
 **Preview** · Tested with the Paseo Web client and a local 0.22.4 daemon on Linux. The plugin declares support for 0.22.4 through 0.22.x. Native Windows installation is still being tested.
 
-1. Start your local Paseo daemon. Confirm that `paseo plugin ls --json` works on the host.
-2. Put the project in a permanent location. With Git and the Paseo CLI, run
+### Install in Paseo
 
-   ```sh
-   git clone https://github.com/mentalfl0w/paseo-folio.git
-   paseo plugin install ./paseo-folio
-   ```
+On the computer running the Paseo daemon, install Node.js 22.16.0 or later and make sure Paseo can find `npm` on its PATH. Choose one installation method per host.
 
-   Alternatively, extract the source ZIP, rename the extracted project folder to `paseo-folio` and run the second command from its parent. Keep that folder in place. The checked-in document engines are ready to use.
-3. Reopen Paseo, review the plugin trust request and choose **Office mode**. Only enable code you trust. A plugin runs on your host and has access to local resources.
+1. Open **Settings → Plugins** for the target host and choose **More plugin actions → Install from source**.
+2. Paste `npm:@mentalfl0w/paseo-folio` into **Plugin source** and select **Install**.
+3. Check the host and plugin name (**Paseo Folio**). Plugins can access local resources. Select **Allow** only if you trust the source.
+4. Return to your workspace and select **Office mode** in the sidebar.
 
-**Windows option** · With Node.js 22.16.0+ and the Paseo CLI on PATH, extract the whole project and run `windows/Install-Folio.cmd` instead of the installation command. This copies the plugin into `%LOCALAPPDATA%\PaseoFolio\current`. Use one installation method per host.
+You can also install the same package from the host terminal.
+
+```sh
+paseo plugin install npm:@mentalfl0w/paseo-folio
+```
+
+### Other installation methods
+
+**Local directory** · Run these commands in a permanent location.
+
+```sh
+git clone https://github.com/mentalfl0w/paseo-folio.git
+paseo plugin install ./paseo-folio
+```
+
+Alternatively, extract the source ZIP, rename the folder containing `paseo-plugin.json` to `paseo-folio` and run the second command from its parent. Keep that folder in place. The document engines are prebuilt.
+
+**Windows option** · With Node.js 22.16.0+ and the Paseo CLI on PATH, extract the whole project and run `windows/Install-Folio.cmd` instead of the installation command. This copies the plugin into `%LOCALAPPDATA%\PaseoFolio\current`.
 
 ## Try a document
 
@@ -45,6 +60,13 @@ Folio turns a folder in [Paseo](https://paseo.sh) into a workspace for reading d
 If the assistant describes a file without a successful read, try a verified excerpt from **Library**. If a document has moved or changed, check its location and reselect it. When a send is interrupted, check recent chats before retrying.
 
 ## Update or roll back
+
+**npm installs** · Open **Settings → Plugins → Installed**. Paseo checks the npm `latest` tag, even if you originally installed with `@next`. When an update appears, save your work, review the version change and select **Update**. To check and update from the host terminal, run
+
+```sh
+paseo plugin update paseo-folio --check
+paseo plugin update paseo-folio
+```
 
 For a Git install, save your work, run `git pull --ff-only` inside the project, then `paseo plugin reload paseo-folio`. For a manual install, back up the old folder before replacing it at the same path. Restore that backup and reload to roll back.
 

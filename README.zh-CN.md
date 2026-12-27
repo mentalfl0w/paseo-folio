@@ -10,9 +10,31 @@
 
 当前为预览版。已在 Linux 上使用真实 Paseo Web 客户端和 0.22.4 本地主机验证。声明兼容范围为 0.22.4 至 0.22.x。Windows 原生安装仍待实机验证。
 
-1. 在运行 Paseo 主机的电脑上，确认 `paseo plugin ls --json` 可以正常列出插件。
-2. 选择下面一种方式安装。插件可以访问本地资源，请核对来源。
-3. 重新打开 Paseo，确认插件信任提示，从侧栏进入「办公模式」。
+### 在 Paseo 中安装
+
+在运行 Paseo 服务的电脑上安装 Node.js 22.16.0 或更高版本，确保 Paseo 能找到 `npm`。每台主机只需选择一种安装方式。
+
+1. 打开「设置 → 插件」，选中目标主机，点击「更多插件操作 → 从来源安装」。
+2. 在「插件来源」粘贴 `npm:@mentalfl0w/paseo-folio`，点击「安装」。
+3. 核对插件名称 **Paseo Folio** 和主机。插件可以访问本地资源，仅在信任来源时选择「允许」。
+4. 返回工作区，点击侧栏的「办公模式」。
+
+也可以在主机上用命令行安装同一个包。
+
+```sh
+paseo plugin install npm:@mentalfl0w/paseo-folio
+```
+
+### 其他安装方式
+
+**本地目录**　在长期保留的目录执行以下命令。
+
+```sh
+git clone https://github.com/mentalfl0w/paseo-folio.git
+paseo plugin install ./paseo-folio
+```
+
+如果下载的是源码压缩包，解压后把包含 paseo-plugin.json 的文件夹改名为 paseo-folio，在上一级目录执行第二条命令即可。文档引擎已预构建。手动安装后请保留插件目录。
 
 **Windows 双击安装**　安装 Node.js 22.16.0 或更高版本，确保命令行能找到 node 和 paseo。完整解压项目，在 windows 文件夹内双击 Install-Folio.cmd。安装器会将运行文件复制到 `%LOCALAPPDATA%\PaseoFolio\current`。
 
@@ -45,6 +67,13 @@ paseo plugin install ./paseo-folio
 - **字太小怎么办？** 在 Paseo「设置 → 外观」中分别调整界面和正文字号，文档可单独缩放。界面跟随宿主语言和主题。
 
 ## 升级与恢复
+
+**通过 npm 安装**　打开「设置 → 插件 → 已安装」。Paseo 会检查 npm 的 `latest` 标签。有新版本时，先保存工作，核对版本号，再点击「更新」。即使用 `@next` 安装，常规检查仍跟踪 `latest`。也可在主机终端检查和更新。
+
+```sh
+paseo plugin update paseo-folio --check
+paseo plugin update paseo-folio
+```
 
 使用 Git 安装时，先保存工作，在项目目录运行 `git pull --ff-only`，再执行 `paseo plugin reload paseo-folio`。手动安装时先备份原目录，再在同一路径替换文件并重载。需要回退时换回备份并重载。
 
