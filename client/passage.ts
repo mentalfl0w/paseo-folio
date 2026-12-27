@@ -1,11 +1,11 @@
 import {signature} from "../shared/anchor";
 import {documentTarget,isDocumentPanel} from "./reader-target";
 import type {PluginWorkspaceLayoutState} from "@getpaseo/plugin/client";
-export type Passage={fileId?:string;stamp?:string;signature?:string;index:number;paragraph:string;path:string;label:string};
-export function chatTabs(s:PluginWorkspaceLayoutState){
- const chats=s.tabs.flatMap(t=>t.panelId.startsWith("paseo/")&&typeof t.params.agentId==="string"&&s.panes.some(p=>p.kind==="main"&&p.id===t.paneId)?[{id:t.params.agentId,title:t.title,visible:s.panes.some(p=>p.activeTabId===t.id)}]:[]);
+export type Passage={originTab?:string;fileId?:string;stamp?:string;signature?:string;index:number;paragraph:string;path:string;label:string};
+export function chatTabs(s:PluginWorkspaceLayoutState,all=false){
+ const chats=s.tabs.flatMap(t=>t.panelId.startsWith("paseo/")&&typeof t.params.agentId==="string"&&s.panes.some(p=>p.kind==="main"&&p.id===t.paneId)?[{id:t.params.agentId,tabId:t.id,title:t.title,visible:s.panes.some(p=>p.activeTabId===t.id)}]:[]);
  const visible=chats.filter(t=>t.visible);
- return visible.length?visible:chats;
+ return !all&&visible.length?visible:chats;
 }
 export function splitShare(width:number,base=14){
  // Reserve room for the composer. Paseo owns subsequent drag resizing.
@@ -140,7 +140,7 @@ export function bindPassages(anchor:HTMLElement,scope:string,api:PluginWorkspace
   const peer=main.find(x=>x.id!==chat.paneId&&s.tabs.some(t=>t.id===x.activeTabId&&isDocumentPanel(t.panelId)));
   const [host,workspace]=JSON.parse(scope);
   const loc=api.open(documentTarget(path),{placement:peer?{type:"pane",paneId:peer.id}:split?{type:"split",side:"right",paneId:chat.paneId,size:splitShare(width,base)}:{type:"focused"}});
-  reveal(JSON.stringify([host,workspace,loc.tabId]),{...p,path});
+  reveal(JSON.stringify([host,workspace,loc.tabId]),{...p,path,originTab:chat.id});
  }
  pane.addEventListener("click",click,true);
  return ()=>{serial++;pane.removeEventListener("click",click,true)};

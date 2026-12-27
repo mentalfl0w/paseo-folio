@@ -11,6 +11,7 @@ assert(splitShare(1100,18)<splitShare(1100,14));
 assert.equal(splitShare(1800,14),.61);
 const s={tabs:["a","b","c"].map((id,i)=>({id,paneId:"m",params:{agentId:id},title:id,panelId:i===2?"third/panel":"paseo/agent"})),panes:[{id:"m",kind:"main",activeTabId:"a"}]};
 assert.deepEqual(chatTabs(s).map(t=>t.id),["a"]);
+assert.deepEqual(chatTabs(s,true).map(t=>t.tabId),["a","b"]);
 s.panes[0].activeTabId="doc";
 assert.deepEqual(chatTabs(s).map(t=>t.id),["a","b"]);
 s.panes[0].activeTabId="a";
@@ -26,7 +27,7 @@ const click=()=>handler({target:{closest:()=>b},preventDefault(){},stopPropagati
 const bind=key=>bindPassages({closest:()=>pane},key,api,"a",18,false);
 let release=bind(JSON.stringify(["h","w2","a"]));click();assert(!opened);release();
 release=bind(scope);remove=true;click();assert(!opened);remove=false;click();
-assert.equal(opened.params.path,p.path);assert.equal(shown.index,4);
+assert.equal(opened.params.path,p.path);assert.equal(shown.index,4);assert.equal(shown.originTab,"a");
 opened=null;
 rememberPassage(scope,{...p,path:"其他/笔记.docx"},"原文");click();assert(!opened);
 release();stop();assert(!handler);

@@ -105,9 +105,17 @@ function Reader({
 
   const panes = useWorkspaceLayout(workspaceId, (s) => s.panes);
   const tabs=useWorkspaceLayout(workspaceId,s=>s.tabs);
-  const chats=useMemo(()=>chatTabs(api.get()),[api,tabs,panes]);
+  const chats=useMemo(()=>chatTabs(api.get(),true),[api,tabs,panes]);
   const [target,to]=useState("");
-  const agentId=chats.length===1?chats[0].id:chats.find(t=>t.id===target)?.id;
+  const [origin,back]=useState("");
+  const previous=chats.find(t=>t.tabId===origin);
+  const [switching,switchChat]=useState(false);
+  const destination=chats.length===1?chats[0]:chats.find(t=>t.id===target);
+  const agentId=destination?.id;
+  function returnToChat(){
+    reading.restoreChat();
+    if(destination)api.focus(destination.tabId);
+  }
   const agent=useAgent(agentId??"");
   const composers=useComposers(agentId?{agentId}:{focused:true});
   const [width,measure]=useState(800);
@@ -157,6 +165,7 @@ function Reader({
     if(!ready||!data)return;
     return listen(pendingKey,p=>{
       if(p.path!==relative)return;
+      back(p.originTab??"");switchChat(false);
       choose("");expand(false);setMenu(false);report("");
       changed.current=!!p.stamp&&p.stamp!==String(file.modifiedAt);
       frame.current?.postMessage({kind:"folio-reveal",index:p.index,paragraph:p.paragraph,signature:p.signature});
@@ -177,9 +186,9 @@ function Reader({
     try{
       if(!composer.attachments.some(a=>a.item.identifier?.startsWith(label.slice(0,-8))&&a.item.text===item.text))
         composer.addAttachment({sourceId,item});
-      else {choose("");reading.restoreChat();return}
+      else {choose("");returnToChat();return}
       rememberPassage(JSON.stringify([host.id,workspaceId,agentId]),{...mark,fileId:catalog?.ids[relative],stamp:String(file.modifiedAt),path:relative,label},item.title);
-      choose("");reading.restoreChat();
+      choose("");returnToChat();
       void composer.focus().catch(()=>report(tr("已加入引用，请打开原对话继续。","Quote added. Continue in the original chat.")));
     }catch{tell(tr("无法加入引用，请尝试复制摘录。","Cannot add quote. Try copying the excerpt."))}
   }
@@ -351,6 +360,11 @@ function Reader({
           }}
         >
           {tight&&tools}
+          {previous&&chats.length>1&&action(tr("返回对话","Back to chat"),()=>{reading.restoreChat();api.focus(previous.tabId)})}
+          {!!chats.length&&action(chats.length===1?tr("返回对话","Back to chat"):tr("切换对话","Switch chat"),()=>chats.length===1?returnToChat():switchChat(!switching))}
+          {switching&&<ScrollView style={{width:"100%",maxHeight:150}}>{chats.map(t=><Pressable key={t.tabId} accessibilityRole="button" onPress={()=>{switchChat(false);reading.restoreChat();api.focus(t.tabId)}} style={{padding:10,minHeight:44}}>
+            <Text style={{fontSize:uiSize(theme,14),color:c.foreground}}>{t.title}</Text>
+          </Pressable>)}</ScrollView>}
           {snapshot?action(tr("打开原件","Open original"),()=>api.open({panelId:"paseo/file",params:{path:relative??absolute}},{placement:{type:"focused"}})):layout.platform==="web"&&action(tr("文件保护","File history"),backup)}
           <Text
             numberOfLines={1}
@@ -435,10 +449,10 @@ function Reader({
             <Text style={{ flex: 1, color: c.foregroundMuted, fontSize:uiSize(theme,12) }}>
               {notice || quote.length + tr(" 字符"," characters")}
             </Text>
-            {chats.length>1&&!agentId&&<View style={{width:"100%",gap:4}}>
+            {chats.length>1&&<View style={{width:"100%",gap:4}}>
               <Text style={{color:c.foreground,fontSize:uiSize(theme,14)}}>{tr("选择对话","Choose chat")}</Text>
-              <ScrollView style={{maxHeight:120}}>{chats.map(t=><Pressable accessibilityRole="button" key={t.id} onPress={()=>to(t.id)} style={{minHeight:44,justifyContent:"center"}}>
-                <Text numberOfLines={2} style={{fontSize:uiSize(theme,14),color:c.foreground}}>{t.title}</Text>
+              <ScrollView style={{maxHeight:120}}>{chats.map(t=><Pressable accessibilityRole="button" key={t.tabId} accessibilityState={{selected:t.id===agentId}} onPress={()=>to(t.id)} style={{minHeight:44,justifyContent:"center"}}>
+                <Text numberOfLines={2} style={{fontSize:uiSize(theme,14),color:c.foreground}}>{t.id===agentId?"✓ ":""}{t.title}</Text>
               </Pressable>)}</ScrollView>
             </View>}
             {layout.platform==="web"&&relative&&documentPath(relative)===relative&&chats.length
