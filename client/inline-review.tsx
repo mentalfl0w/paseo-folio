@@ -42,6 +42,6 @@ export function useInlineReview({workspaceId:workspace,theme,file,host}:Props,ht
  </View>:null;
  const panel=session&&root+session.current.path===path?<MergeReview {...session} {...{theme,workspace}} close={()=>start(undefined)}
    open={name=>{api.open(documentTarget(name),{placement:{type:"focused"}});start(undefined)}}/>:null;
- return {trigger,panel};
+ return {trigger,panel,open:trigger&&bytes?load:undefined};
 }
 

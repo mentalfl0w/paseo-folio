@@ -1,3 +1,4 @@
+import {wordRevisions} from "./word-revisions.mjs";
 import {citations} from "./shared/citations";
 function linkSources(send){
  const paths=JSON.parse(decodeURIComponent(paper.dataset.sources||"%5B%5D"));
@@ -88,16 +89,7 @@ async function show() {
     document.addEventListener("mouseup", capture);
     document.addEventListener("keyup", capture);
     document.addEventListener("touchend", () => setTimeout(capture, 200));
-    connectReview((items,index,mark)=>{
-      const rows=[...paper.querySelectorAll("article p")].filter(n=>n.textContent.trim());
-      items.forEach(({after},i)=>{
-        if(!after)return;
-        const n=Number(/^正文 (\d+)/.exec(after.location)?.[1])-1;
-        const row=rows[n],matches=rows.filter(r=>r.textContent.trim()===after.text.trim());
-        if(matches.includes(row))mark(row,i);
-        else if(matches.length===1)mark(matches[0],i);
-      });
-    });
+    connectReview(wordRevisions(paper));
     linkSources(send);
     status.remove();
     fit();

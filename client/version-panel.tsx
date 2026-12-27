@@ -12,13 +12,13 @@ import {palette} from "./visual";
 
 type Chain=ReturnType<typeof revisionChains>[number];
 type Theme=PluginScreenProps["theme"];
-type Props={workspace:string;theme:Theme;chain:Chain;open:(path:string)=>void;compact?:boolean};
+type Props={workspace:string;theme:Theme;chain:Chain;open:(path:string)=>void;compact?:boolean;inline?:()=>void};
 const label=(entry:Chain[number])=>entry.kind==="merge"?tr("人工合并","Manual merge"):entry.kind==="manual"?tr("人工修订","Manual revision"):entry.parent?tr("助手修订","Agent revision"):tr("助手生成","Generated");
 
 export function VersionPanel(props:Props){
  return <Compare key={JSON.stringify([props.workspace,props.chain.map(r=>[r.field,r.sha256])])} {...props}/>;
 }
-function Compare({workspace,theme,chain,open,compact}:Props){
+function Compare({workspace,theme,chain,open,compact,inline}:Props){
  const c=theme.colors,v=palette(c),last=chain.length-1,current=chain[last];
  const diff=useRpc(versionDiffRpc);
  const [result,set]=useState<Awaited<ReturnType<typeof diff>>>();
@@ -77,7 +77,7 @@ function Compare({workspace,theme,chain,open,compact}:Props){
       <Text style={{fontSize:uiSize(theme,14),color:v.ink}}>{result.identical?tr("两份文件完全相同。","Files are identical."):tr("已读取的内容中没有发现文字变化。","No text changes found in extracted content.")}</Text>}
     {canReview&&<View style={row}>
       <Text style={{...muted,flexGrow:1}}>{tr("选择要保留的改动，另存为新文件","Select edits to keep and save a new file")}</Text>
-      {button(tr("逐项审阅","Review edits"),()=>start(true),true)}
+      {button(tr("逐项审阅","Review edits"),inline??(()=>start(true)),true)}
     </View>}
     <Text style={muted}>{result.partial?tr("仅展示部分内容，最多 60 处。","Partial results · Up to 60 changes"):""}{tr("仅对比可提取内容，排版和图片请打开文件核对。","Extracted content only. Open files to check layout and images.")}</Text>
    </>}
@@ -85,7 +85,7 @@ function Compare({workspace,theme,chain,open,compact}:Props){
  </View>;
 }
 
-export function DocumentVersions({workspace,path,theme,host,navigation,open}:Pick<Props,"workspace"|"theme"|"open">&Pick<PluginScreenProps,"host"|"navigation">&{path:string}){
+export function DocumentVersions({workspace,path,theme,host,navigation,open,inline}:Pick<Props,"workspace"|"theme"|"open"|"inline">&Pick<PluginScreenProps,"host"|"navigation">&{path:string}){
  const w=useWorkspace(workspace);
  const matches=w?.hostId===host.id?revisionChains(w.metadata).filter(c=>c[c.length-1].path===path):[];
  if(matches.length!==1||!w)return null;
@@ -94,7 +94,7 @@ export function DocumentVersions({workspace,path,theme,host,navigation,open}:Pic
  const agent=source?(w.metadata[source.field] as {agent:string}).agent:null;
  return <View style={{paddingHorizontal:12,paddingBottom:6}}>
    {agent&&<Origin agent={agent} {...{workspace,theme,host,navigation}}/>}
-   <VersionPanel {...{workspace,chain,theme,open}} compact/>
+   <VersionPanel {...{workspace,chain,theme,open,inline}} compact/>
  </View>
 }
 function Origin({agent,workspace,host,theme,navigation}:Pick<PluginScreenProps,"theme"|"host"|"navigation">&{workspace:string;agent:string}){

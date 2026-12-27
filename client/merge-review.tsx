@@ -13,7 +13,7 @@ import {useRpc,type PluginScreenProps} from "@getpaseo/plugin/client";
 import {Icon} from "@getpaseo/plugin/client/ui";
 import type {revisionChains} from "../shared/lineage";
 import type {Change} from "../shared/version-diff";
-import {mergeRpc,mergeInput,supported} from "../shared/merge";
+import {mergeLimit,mergeRpc,mergeInput,supported} from "../shared/merge";
 import {ChangeView} from "./change-view";
 import {palette} from "./visual";
 
@@ -23,6 +23,7 @@ const file=(r:Entry)=>({path:r.path,version:r.sha256});
 export function MergeReview({html,workspace,theme,before,current,changes,open,close}:Props){
  const save=useRpc(mergeRpc),c=theme.colors,v=palette(c);
  const host=useWorkspace(workspace)?.hostId||"";
+ const word=!!html&&before.path.endsWith(".docx");
  const step=html?1:3;
  const [initial]=useState(()=>{
    const store=progressStore(progressKey(host,workspace,before,current),changes.length);
@@ -68,12 +69,17 @@ export function MergeReview({html,workspace,theme,before,current,changes,open,cl
  const muted={color:c.foregroundMuted,fontSize:uiSize(theme,13),lineHeight:leading(theme,20)};
  const button=(title:string,fn:()=>void,primary=false,disabled=false,selected?:boolean)=>
   <Pressable accessibilityRole="button" accessibilityState={{disabled:busy||disabled,selected}} disabled={busy||disabled} onPress={fn}
-    style={{paddingHorizontal:12,paddingVertical:9,borderRadius:8,borderWidth:1,borderColor:primary?v.accent:selected?"#b96953":v.line,
+    style={{minHeight:40,justifyContent:"center",maxWidth:"100%",paddingHorizontal:12,paddingVertical:9,borderRadius:8,borderWidth:1,borderColor:primary?v.accent:selected?"#b96953":v.line,
      backgroundColor:primary?v.accent:selected?"#a14a3321":c.surface0,opacity:disabled?.45:1}}>
    <Text style={{color:primary?v.onAccent:selected&&v.light?"#963d29":v.ink,fontSize:uiSize(theme,13),fontWeight:"500"}}>{title}</Text>
   </Pressable>;
  function choose(index:number,value:boolean){
    remember(undefined);write(-1);
+   if(word){
+     const next=choices.findIndex((d,i)=>i>index&&d===null);
+     const first=choices.findIndex((d,i)=>i!==index&&d===null);
+     if(next>=0||first>=0)go(next>=0?next:first);
+   }
    set(old=>old.map((d,i)=>i===index?value:d));fail("");ask(false);
  }
  async function publish(){
@@ -86,9 +92,16 @@ export function MergeReview({html,workspace,theme,before,current,changes,open,cl
    finally{wait(false)}
  }
  if(saved)return <View style={{gap:9,padding:20}}>
-   <Text selectable style={{color:v.emphasis,fontWeight:"600"}}>{tr("已生成","Created")}{saved.path}</Text>
+   <Text selectable style={{color:v.emphasis,fontWeight:"600"}}>{tr("已生成 · ","Created · ")}{saved.path}</Text>
    <Text style={muted}>{saved.collected?tr("两份原文件均已保留。","Both originals kept."):tr("文件已保存，版本登记失败，请从文件夹打开。","Saved but version tracking failed. Open from folder.")}</Text>
    <View style={row}>{button(tr("打开合并版","Open merged file"),()=>open(saved.path),true)}{button(tr("完成","Done"),close)}</View>
+ </View>;
+ const commands=word&&<View style={{...row,justifyContent:"center",paddingHorizontal:8,paddingVertical:7,borderBottomWidth:1,borderColor:v.line}}>
+   {button(tr("上一处","Previous"),()=>{write(-1);go(page-1)},false,!page)}
+   <Text accessibilityLiveRegion="polite" style={muted}>{page+1} / {changes.length}</Text>
+   {button(tr("下一处","Next"),()=>{write(-1);go(page+1)},false,page>=changes.length-1)}
+   {button(tr("接受","Accept"),()=>choose(page,true),choices[page]!==false,!supported(before.path,changes[page])||accepted>=mergeLimit(before.path)&&!choices[page],choices[page]===true)}
+   {button(tr("拒绝","Reject"),()=>choose(page,false),false,false,choices[page]===false)}
  </View>;
  const content=<View style={{gap:html?12:11,paddingVertical:10,borderTopWidth:html?0:1,borderColor:v.line}}>
   <View style={row}>
@@ -97,10 +110,10 @@ export function MergeReview({html,workspace,theme,before,current,changes,open,cl
    {button(html?tr("退出审阅","Exit review"):tr("返回对比","Back to comparison"),()=>lost?ask(true):close())}
   </View>
   {confirm&&<View style={row}><Text style={muted}>{tr("本次进度未保存，仍要退出吗？","Progress not saved. Exit anyway?")}</Text>{button(tr("继续审阅","Continue review"),()=>ask(false))}{button(tr("放弃并退出","Discard and exit"),close)}</View>}
-  <Text style={muted}>{tr("底稿","Base copy")}{before.path}</Text>
+  <Text style={muted}>{tr("底稿 · ","Base copy · ")}{before.path}</Text>
   <Text style={{...muted,color:lost?"#b35f46":v.emphasis}}>{lost?tr("进度未保存，请检查浏览器存储或其他窗口。","Progress not saved. Check browser storage or other windows."):initial.data?tr("已恢复进度 · 自动保存至此浏览器","Restored · Autosaved in this browser"):tr("已自动保存至此浏览器","Autosaved in this browser")}</Text>
   <View style={{...row,backgroundColor:v.soft,paddingHorizontal:12,paddingVertical:9,borderRadius:8}}>
-    <Text accessibilityLiveRegion="polite" style={{fontSize:uiSize(theme,13),fontWeight:"500",color:v.emphasis}}>{tr("已接受","Accepted")}{accepted}　{tr("已拒绝","Rejected")}{choices.length-pending-accepted}　{tr("待决定","Undecided")}{pending}</Text>
+    <Text accessibilityLiveRegion="polite" style={{fontSize:uiSize(theme,13),fontWeight:"500",color:v.emphasis}}>{tr("已接受 ","Accepted ")}{accepted}　{tr("已拒绝 ","Rejected ")}{choices.length-pending-accepted}　{tr("待决定 ","Undecided ")}{pending}</Text>
   </View>
   {changes.length>1&&<View style={row}>
     {button(tr("全部接受","Accept all"),()=>bulk(true),false,!!block||accepted===choices.length)}
@@ -108,7 +121,7 @@ export function MergeReview({html,workspace,theme,before,current,changes,open,cl
     {prior&&button(tr("撤销批量","Undo batch"),()=>{set(prior);remember(undefined);fail("")})}
     {!!block&&<Text style={muted}>{block}</Text>}
   </View>}
-  {html&&<View style={row}>
+  {html&&!word&&<View style={row}>
     {button(tr("上一处","Previous"),()=>{write(-1);go(page-1)},false,!page)}
     <Text style={{...muted,flex:1,textAlign:"center"}}>{page+1} / {changes.length}</Text>
     {button(tr("下一处","Next"),()=>{write(-1);go(page+1)},false,page+1>=changes.length)}
@@ -119,10 +132,10 @@ export function MergeReview({html,workspace,theme,before,current,changes,open,cl
     return <View key={i} style={{gap:7,paddingBottom:8,borderBottomWidth:1,borderColor:v.line}}>
      <View style={row}>
        <Text style={{fontSize:uiSize(theme,14),fontWeight:"600",color:v.ink,flexGrow:1}}>{i+1}　{!change.before?tr("新增","Added"):!change.after?tr("删除","Deleted"):tr("修改","Edited")}{selected===null?"":selected?tr("  ·  已接受","  · Accepted"):tr("  ·  已拒绝","  · Rejected")}</Text>
-       {button(tr("接受","Accept"),()=>choose(i,true),selected===true,!allowed||accepted>=12&&!selected,selected===true)}
-       {button(tr("拒绝","Reject"),()=>choose(i,false),false,false,selected===false)}
+       {!word&&button(tr("接受","Accept"),()=>choose(i,true),selected===true,!allowed||accepted>=mergeLimit(before.path)&&!selected,selected===true)}
+       {!word&&button(tr("拒绝","Reject"),()=>choose(i,false),false,false,selected===false)}
      </View>
-     <ChangeView {...{change,theme}}/>
+     <ChangeView {...{change,theme}} first={!word} last={!word}/>
      {allowed&&part&&(writing===i?<Rewrite {...part} {...{theme,host}} cancel={()=>write(-1)} apply={text=>revise(i,text)}/>:<View style={row}>
        {button(tr("让 AI 重写","Rewrite with AI"),()=>write(i))}
        {rewrites[i]&&button(tr("恢复原建议","Restore suggestion"),()=>revise(i))}
@@ -132,7 +145,7 @@ export function MergeReview({html,workspace,theme,before,current,changes,open,cl
     </View>
   })}
   {!html&&changes.length>3&&<View style={row}>{button(tr("上一页","Previous page"),()=>{write(-1);go(page-1)},false,!page)}<Text style={muted}>{page+1} / {Math.ceil(changes.length/3)}</Text>{button(tr("下一页","Next page"),()=>{write(-1);go(page+1)},false,(page+1)*3>=changes.length)}</View>}
-  {accepted>=12&&<Text style={muted}>{tr("一次最多接受 12 处改动。","Accept up to 12 edits at once.")}</Text>}
+  {accepted>=mergeLimit(before.path)&&pending>0&&<Text style={muted}>{tr("一次最多接受 12 处改动。","Accept up to 12 edits at once.")}</Text>}
   {html&&!!pending&&<Text style={muted}>{tr("逐项确认后即可生成合并版。","Review all edits before merging.")}</Text>}
   {(!html||!pending)&&<View style={row}>
    <TextInput maxLength={120} accessibilityLabel={tr("合并版文件名","Merged file name")} editable={!busy} value={name} onChangeText={s=>{rename(s);fail("")}} style={{flex:1,minWidth:html?260:165,fontSize:uiSize(theme,14),color:v.ink,borderWidth:1,borderColor:v.line,borderRadius:8,padding:10}}/>
@@ -141,5 +154,5 @@ export function MergeReview({html,workspace,theme,before,current,changes,open,cl
   {!pending&&!accepted&&<Text style={muted}>{tr("全部拒绝后，将另存一份未改动的底稿。","Rejecting all edits saves an unchanged copy.")}</Text>}
   {!!error&&<Text accessibilityLiveRegion="polite" style={{...muted,color:v.ink}}>{error}</Text>}
  </View>
- return html?<ReviewCanvas {...{html,changes,theme,choices,preview,rewrites,path:before.path}} index={page} go={n=>{if(!busy){write(-1);go(n);ask(false)}}}>{content}</ReviewCanvas>:content;
+ return html?<ReviewCanvas commands={commands} {...{html,changes,theme,choices,preview,rewrites,path:before.path}} index={page} go={n=>{if(!busy){write(-1);go(n);ask(false)}}}>{content}</ReviewCanvas>:content;
 }

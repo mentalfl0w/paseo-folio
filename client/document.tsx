@@ -341,7 +341,7 @@ function Reader({
         </Pressable>
       </EditorModes>
       {relative&&layout.platform==="web"&&<ScrollView style={{maxHeight:320,flexGrow:0}}>
-        <DocumentVersions workspace={workspaceId} path={relative} {...{theme,host,navigation}} open={path=>{
+        <DocumentVersions inline={review.open} workspace={workspaceId} path={relative} {...{theme,host,navigation}} open={path=>{
          try{api.open(documentTarget(path),{placement:{type:"focused"}})}catch{report(tr("文件无法打开，请检查所在位置。","Check the file location."))}
         }}/>
       </ScrollView>}

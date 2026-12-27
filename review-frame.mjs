@@ -33,7 +33,7 @@ export function connectReview(resolve) {
       node.dataset.decision=m.choices?.[i]==null?"pending":m.choices[i]?"yes":"no";
       if(i===m.index){node.dataset.current="";if(primary)target=node;}
     };
-    try{await resolve(m.items,m.index,mark);}catch{}
+    try{await resolve(m.items,m.index,mark,m);}catch{}
     if(id!==generation)return;
     target?.scrollIntoView({block:"center",inline:"nearest"});
     send({kind:"folio-position",index:m.index,found:!!target});
