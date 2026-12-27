@@ -1,6 +1,6 @@
 {
   "name": "@mentalfl0w/paseo-folio",
-  "version": "0.1.0-preview.2",
+  "version": "0.1.0-preview.3",
   "description": "A document workspace for Paseo. Read and quote files in chat, resume tasks, and review changes across AI providers.",
   "license": "MIT",
   "author": "mentalfl0w",
