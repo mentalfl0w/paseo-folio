@@ -77,6 +77,14 @@ In **+ → Skills and commands**, native commands come from the current agent. *
 
 These workspace skills insert editable text into a draft across providers. They do not install scripts, fetch supporting files, register provider commands or change provider permissions. Disabling or deleting a skill does not remove text already inserted.
 
+## Schedules and connections
+
+- Open **My tasks → Schedules** or **Schedule** in a saved task. Choose an agent, model, time and run limit. Review the exact prompt and folder before confirming. A task supplies text only. Linked files, approvals, one-off MCP selections and chat history are not copied.
+- Folio uses the host's official Paseo CLI and daemon scheduler. Keep the host and daemon online and the CLI available on PATH. Each run creates a separate unattended chat in that directory, can modify files and may incur charges. The schedule remains in Paseo even if Folio is disabled. Remove unwanted schedules before uninstalling. Avoid secrets in prompts, which pass through CLI arguments.
+- Review the latest ten runs, open their chats or pause and resume a schedule. Manual runs count toward the limit. Check files before retrying a failed run. If the limit is reached, revise and schedule again. Long runs can outlast the UI request. Refresh before resubmitting. Folio requests a native notification when the scheduled agent's turn ends. Delivery depends on Paseo and device settings.
+- Before sending, open **+ → Connections · MCP**. Save a trusted Streamable HTTP endpoint to the workspace, then apply it to this chat. Addresses are visible in workspace metadata. Use HTTPS or host loopback HTTP without credentials, secrets, queries or fragments. Remove a draft card to omit that connection. Deleting an address does not disconnect existing chats.
+- In a chat, **+ → More office tools → Connections and tools · MCP** shows requested names, startup capabilities and recent calls. Some agents discover tools on demand. Check the call result before relying on the answer.
+
 ## What to expect
 
 | Area | Behavior |

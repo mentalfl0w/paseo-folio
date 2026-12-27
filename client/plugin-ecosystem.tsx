@@ -5,7 +5,7 @@ import { palette } from "./visual";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import React,{useEffect,useState} from "react";
 import {View,Text,Pressable} from "react-native";
-import {useRpc,useWorkspace,usePaseo,type PluginScreenProps} from "@getpaseo/plugin/client";
+import {useAgent,useRpc,useWorkspace,usePaseo,type PluginScreenProps} from "@getpaseo/plugin/client";
 import {pluginInventoryRpc,sessionCapabilityRpc,type PluginInfo,type SessionCapability} from "../shared/capability";
 import {parseRun,runKey} from "../shared/work-run";
 type Base=Pick<PluginScreenProps,"theme"|"host">;
@@ -41,6 +41,8 @@ export function PluginInventory({theme,host}:Base){
 export function SessionCapabilityCard({theme,host,workspace,id}:Base&{workspace:string;id:string}){
   const c=theme.colors,fetch=useRpc(sessionCapabilityRpc), api=usePaseo();
   const [snapshot,setSnapshot]=useState<SessionCapability|null>(null),[loading,setLoading]=useState(true),[rev,bump]=useState(0),[recent,setRecent]=useState<string[]>([]),[segment,setSegment]=useState<number>();
+  const requested=useAgent(id)?.metadata?.["folio.mcp.names"];
+  const configs=Array.isArray(requested)?requested.filter((x):x is string=>typeof x==="string"&&/^folio_[a-z0-9_-]{1,40}$/.test(x)):[];
   const work=useWorkspace(workspace,w=>w.hostId===host.id?parseRun(w.metadata[runKey(id)]):undefined);
   useEffect(()=>{
     let live=true;setLoading(true);setSnapshot(null);setRecent([]);setSegment(undefined);
@@ -54,7 +56,7 @@ export function SessionCapabilityCard({theme,host,workspace,id}:Base&{workspace:
         const t=e.item;if(t.type==="provider_switch")break;
         if(t.type!=="tool_call"||!t.mcp)continue;
         const {server,tool}=t.mcp;
-        if(server==="paseo"&&["folio_search","folio_read","folio_office"].includes(tool))continue;
+        if(server==="paseo"&&["folio_search","folio_read","folio_office","folio_chat_search"].includes(tool))continue;
         if(!/^[\w.:-]{1,128}$/.test(server)||!/^[\w.:-]{1,128}$/.test(tool))continue;
         const k=server+" / "+tool;
         if(!found.has(k))found.set(k,t.status==="completed"&&!t.error?tr("成功","Succeeded"):t.status==="running"?tr("执行中","Running"):tr("未完成","Incomplete"));
@@ -72,7 +74,7 @@ export function SessionCapabilityCard({theme,host,workspace,id}:Base&{workspace:
     </View>
     {!snapshot?<Text style={muted}>{loading?tr("读取会话启动记录…","Reading session startup…"):tr("暂无本次会话启动记录。重新打开会话或发起新任务后可查看。","No startup records. Reopen the session or start a task.")}</Text>:<>
       <Text style={muted}>{tr("偏好：","Preference ")}{snapshot.route==="builtin"?tr("内置优先","Prefer built-in"):snapshot.route==="external"?tr("第三方优先","Prefer plugins"):tr("未开启任务办公工具","Office tools off")}</Text>
-      <Text style={muted}>{tr("宿主工具传输：","Host tool transport ")}{snapshot.toolTransport?tr("支持","Supported"):tr("不支持","Unsupported")}　{tr("·　外部 MCP：","· External MCP ")}{snapshot.mcpTransport?tr("支持","Supported"):tr("不支持","Unsupported")}</Text>
+      <Text style={muted}>{tr("宿主工具传输：","Host tool transport ")}{snapshot.toolTransport?tr("支持","Supported"):tr("不支持","Unsupported")}　{tr("·　外部 MCP：","· External MCP ")}{snapshot.mcpTransport?tr("已声明支持","Advertised"):tr("启动时未声明","Not advertised at startup")}</Text>
       {snapshot.route!=="off"&&<Text style={{...muted,color:c.foreground}}>{toolState(snapshot,"folio_read").availability!=="registered"
         ?tr("此会话无法确认内置读取工具。可在资料库选中段落，核对摘录后发到对话。","Built-in reading is unconfirmed. Select an excerpt in Library and review it before sending.")
         :tr("助手可能按需发现工具。执行成功以对话记录为准。","Tools may load on demand. Check the chat for completed calls.")}</Text>}
@@ -92,8 +94,9 @@ export function SessionCapabilityCard({theme,host,workspace,id}:Base&{workspace:
       })}
       <Text style={{color:c.foreground,fontSize:uiSize(theme,13),fontWeight:"500"}}>{tr("启动时观察到的外部能力","External capabilities seen at startup")}</Text>
       {snapshot.otherTools.map(t=><Text key={"tool:"+t} style={muted}>{tr("插件工具 ·","Plugin tools · ")}{t}</Text>)}
+      {configs.filter(t=>!snapshot.mcpServers.includes(t)).map(t=><Text key={"requested:"+t} style={muted}>{tr("已请求 MCP · ","Requested MCP · ")}{t}</Text>)}
       {snapshot.mcpServers.map(t=><Text key={"mcp:"+t} style={muted}>{tr("MCP 配置 ·","MCP configuration · ")}{t}</Text>)}
-      {!snapshot.otherTools.length&&!snapshot.mcpServers.length&&<Text style={muted}>{tr("本次启动观察未发现；不等于助手没有其他工具。","None detected at startup. Other tools may still exist.")}</Text>}
+      {!configs.length&&!snapshot.otherTools.length&&!snapshot.mcpServers.length&&<Text style={muted}>{tr("本次启动观察未发现；不等于助手没有其他工具。","None detected at startup. Other tools may still exist.")}</Text>}
       {!!recent.length&&<><Text style={{color:c.foreground,fontSize:uiSize(theme,13),fontWeight:"500"}}>{tr("近期其他 MCP 调用","Other recent MCP calls")}</Text>{recent.map(t=><Text key={t} style={muted}>{t}</Text>)}</>}
       <Text style={muted}>{tr("登记不等于实际加载成功；外部能力仅显示启动阶段观察到的名称和近期调用记录。","Registration does not guarantee loading. Only names observed at startup and recent calls appear here.")}</Text>
     </>}

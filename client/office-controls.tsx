@@ -1,3 +1,4 @@
+import {SessionCapabilityCard} from "./plugin-ecosystem";
 import {ChatRecall,type RecallView} from "./recall";
 import {AttachmentView,type Attachment} from "./attachment-view";
 import {sentAttachments} from "./sent-attachments";
@@ -168,8 +169,9 @@ function FileChoices(props:PluginComposerPillPopoverProps & {dialog?:boolean}){
   </View>;
 }
 function ChatTools({pop,large,resize,files,web,initial,view}:{view?:React.MutableRefObject<RecallView|undefined>;initial?:Shortcut;files:boolean;web:boolean;pop:PluginComposerPillPopoverProps;large:boolean;resize:()=>void}){
-  const [browse,open]=useState<"sources"|"file"|"templates"|"skills"|"history"|null>(initial==="more"?null:initial??null);
+  const [browse,open]=useState<"mcp"|"sources"|"file"|"templates"|"skills"|"history"|null>(initial==="more"?null:initial??null);
   const ui=pop.theme.fontSize?.base??14,c=pop.theme.colors,v=palette(c);
+  if(browse==="mcp")return <ScrollView style={{maxHeight:410}}><SessionCapabilityCard host={pop.host} theme={pop.theme} workspace={pop.workspaceId} id={pop.agentId}/></ScrollView>;
   if(browse==="history")return <ChatRecall pop={pop} view={view}/>;
   if(browse==="sources")return <Sources pop={pop} back={()=>open(null)}/>;
   if(browse==="file")return <FileChoices {...pop} dialog={!!initial}/>;
@@ -193,6 +195,7 @@ function ChatTools({pop,large,resize,files,web,initial,view}:{view?:React.Mutabl
     {item(tr("办公模板","Templates"),"FileText",()=>open("templates"))}
     {item(tr("技能与命令","Skills and commands"),"Sparkles",()=>open("skills"))}
     </>}
+    {item(tr("连接与工具 · MCP","Connections and tools · MCP"),"Plug",()=>open("mcp"))}
     {web&&item(tr("引用来源","Sources"),"Quote",()=>open("sources"))}
     {web&&item(large?tr("恢复字号","Reset text size"):tr("放大字号","Larger text"),"Type",()=>{pop.close();resize()})}
     {web&&pop.workspaceId&&<View style={{borderTopWidth:1,borderColor:v.line,marginTop:4,paddingTop:4}}>

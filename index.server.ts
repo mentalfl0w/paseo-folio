@@ -1,3 +1,4 @@
+import {registerSchedules} from "./server/schedule";
 import {registerRecall} from "./server/recall";
 import {attachmentHistory} from "./server/attachment-history";
 import {sentKey,readUpload,uploadHistory} from "./shared/attachment";
@@ -123,6 +124,7 @@ export default function contribute(server: PluginServerContext) {
   const observer=capabilityObserver(server);
   const stop = registerSearch(server);
   const stopRecall=registerRecall(server);
+  const stopSchedules=registerSchedules(server);
   registerSheetEditor(server);
   registerWordReview(server);
   registerFreeOffice(server);
@@ -173,6 +175,7 @@ export default function contribute(server: PluginServerContext) {
     observer.close();
     stop();
     stopRecall();
+    stopSchedules();
     offOffice();
     offRead();
     off();

@@ -1,0 +1,32 @@
+const assert=require("node:assert/strict"),{buildSync}=require("esbuild");
+function load(entry){const m={exports:{}};new Function("module","require",buildSync({entryPoints:[entry],bundle:true,platform:"node",format:"cjs",write:false,external:["@getpaseo/plugin","@getpaseo/plugin/server"]}).outputFiles[0].text)(m,id=>id.startsWith("@getpaseo/plugin")?{defineRpc:x=>x,defineAgentTool:x=>x}:require(id));return m.exports}
+const {createArgs,operate}=load("server/schedule.ts");
+const {cadence,scheduleForm,readableCadence}=load("shared/schedule.ts");
+const {endpoint,connectionConfig,endpoints,endpointKey}=load("client/endpoints.ts");
+const form=scheduleForm.parse({title:"Test",prompt:"--run-now",provider:"pi",model:"local/qwen",days:"weekdays",time:"09:05",zone:"Asia/Shanghai",weekday:1,limit:3,english:true});
+assert.equal(cadence(form),"5 9 * * 1-5");
+assert.equal(cadence({...form,days:"weekly",weekday:0}),"5 9 * * 0");
+assert.equal(readableCadence("cron:5 9 * * 1-5 (Asia/Shanghai)",true),"Mon–Fri 09:05 (Asia/Shanghai)");
+for(const patch of [{time:"24:00"},{limit:0},{zone:"Wrong/timezone"},{provider:"--help"}])assert(!scheduleForm.safeParse({...form,...patch}).success);
+const args=createArgs("w","/demo",form);
+assert.deepEqual(args.slice(-2),["--","--run-now"]);
+const id="1234abcd",name=args[args.indexOf("--name")+1];
+const job={id,name,status:"active",target:{type:"new-agent",config:{cwd:"/demo"}},maxRuns:3,prompt:"Hello",runs:[{status:"failed",startedAt:"2026-12-27",agentId:null,output:"PRIVATE",error:"PRIVATE"}]};
+const spec={name:"Calendar",url:"http://127.0.0.1:13481/mcp"};
+assert.deepEqual(endpoints({[endpointKey(spec.name)]:spec,other:spec}),[spec]);
+for(const url of ["https://user:pwd@example.com","http://example.org/mcp","https://example.org/?key=test","file:///tmp/file","https://example.org/#x"])assert(!endpoint.safeParse({...spec,url}).success);
+assert.deepEqual(connectionConfig([spec]),{mcpServers:{folio_calendar:{type:"http",url:spec.url}}});
+assert.deepEqual(connectionConfig([]),{});
+(async()=>{
+ const calls=[];
+ const call=async(cmd)=>{calls.push(cmd);return cmd==="inspect"?job:cmd==="ls"?[{id,name,status:"active",target:"new-agent:pi/local/qwen",cadence:"daily",nextRunAt:null},{name:"other"}]:{}};
+ for(const [workspace,dir] of [["foreign","/demo"],["w","/other"]])assert.equal((await operate(workspace,dir,{kind:"delete",id},call)).status,"changed");
+ assert.deepEqual(calls,["inspect","inspect"]);
+ const result=await operate("w","/demo",{kind:"inspect",id},call);
+ assert.equal(result.detail.runs[0].status,"failed");
+ assert(!JSON.stringify(result).includes("PRIVATE"));
+ assert.equal((await operate("w","/demo",{kind:"resume",id},call)).rows.length,1);
+ job.runs[0].status="running";
+ assert.equal((await operate("w","/demo",{kind:"run-once",id},call)).status,"busy");
+ assert.equal((await operate("w","/demo",{kind:"create",form},async()=>{throw Error()})).status,"uncertain");
+})().catch(e=>{console.error(e);process.exitCode=1});

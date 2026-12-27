@@ -1,3 +1,5 @@
+import {EndpointPanel} from "./endpoint-panel";
+import {connectionConfig,endpoints,type Endpoint} from "./endpoints";
 import {Recall,takeQuery,revealMessage,type RecallView} from "./recall";
 import {WorkspacePrefs} from "./workspace-prefs";
 import {modelKey,modelSchema,workspaceNote,contextText,sourceText,type MemoryHit} from "../shared/recall";
@@ -186,6 +188,9 @@ export function LaunchTask({
   const uploads=localKey?(local.key===localKey?local.items:localFiles(localKey)):[];
   const [chosen,choose]=useState<{scope:string;command:string;entry:Entry;arg:string}>();
   const scope=JSON.stringify([localKey,space,directory,provider,model]);
+  const [linked,link]=useState<{scope:string;items:Endpoint[]}>();
+  const connections=linked?.scope===scope?linked.items:[];
+  useEffect(()=>link(undefined),[scope]);
   const command=chosen?.scope===scope?chosen.command:"";
   useEffect(()=>{choose(undefined)},[scope]);
   function keep(items:LocalFile[]){
@@ -371,7 +376,7 @@ export function LaunchTask({
         taskPrompt(body,selected,command?"":skill,english()) + contextText(note,quote,english()) +
         (office && !legacy ? (route==="external"?tr("\n优先使用已授权的第三方工具，保留原件。","\nPrefer authorized third-party tools. Keep originals."):tr("\n优先使用内置办公工具，保留原件。","\nPrefer built-in office tools. Keep originals.")) : "") +
         (office && legacy ? "\n\n" + (route==="external"?externalInstruction+"\n\n"+externalOfficeInstruction:workInstruction+"\n\n"+officeInstruction) : "");
-      const config = { provider: provider + "/" + model };
+      const config = { provider: provider + "/" + model,...connectionConfig(connections) };
       const handle = api.workspaces.ref(w);
       const current = await handle.refresh();
       if (
@@ -379,6 +384,9 @@ export function LaunchTask({
         current.workspaceDirectory !== snapshot.directory
       )
         throw Error(tr("文件夹已变化","Folder changed"));
+      if(connections.some(t=>!endpoints(current.metadata??{}).some(r=>r.name===t.name&&r.url===t.url))){
+        fail(tr("连接已变化，请重新选择。","Connection changed. Select it again."));return;
+      }
       if(continuation&&selected.some(item=>item.path===continuation.path)){
         const file=await verify({workspace:w.id,path:continuation.path,op:"check",expected:continuation.version}).catch(()=>null);
         if(file?.status!=="ready"){fail(tr("未发送。文件已变化或无法核对，请重新审阅。","Not sent. The file changed or could not be verified. Review it again."));return}
@@ -401,7 +409,8 @@ export function LaunchTask({
       const agent = await handle.agents.create({
         config,
         prompt,...(attachments.length?{attachments}:{}),
-        ...(office||attachments.length?{metadata:{
+        ...(office||attachments.length||connections.length?{metadata:{
+          ...(connections.length?{"folio.mcp.names":connections.map(r=>"folio_"+r.name.toLowerCase())}:{}),
           ...(office?{"folio.office":true,"folio.route":route,"folio.guide":legacy?0:1}:{}),
           ...(attachments.length?{[sentKey]:attachments.map(({id,fileName,size})=>({id,fileName,size}))}:{}),
         }}:{}),
@@ -411,7 +420,7 @@ export function LaunchTask({
       started=true;markRecovered(false);
       sentDraft(draft,text);
       if(readFiles(filesKey)===selected)saveFiles(filesKey,[]);
-      cite(undefined);omit("");
+      cite(undefined);omit("");link(undefined);
       if(localFiles(localKey)===uploads)keep([]);
       choose(undefined);
       setCreated(agent.id);
@@ -448,7 +457,7 @@ export function LaunchTask({
   const inlineAgent=(banner||!!lockedWorkspace)&&spaces.length===1;
   const selectedModel=modelLabel(provider,options.find(m=>m.id===model)??{id:model});
   const ui=uiSize(theme,14);
-  const title=menu==="history"||menu==="quoted"?shortcuts[3].title():menu==="manual"?tr("手动指定技能","Enter skill name"):menu==="plus"?tr("添加附件和工具","Attachments and tools"):menu==="files"?shortcuts[0].title():menu==="templates"?shortcuts[1].title():menu==="skill"?shortcuts[2].title():menu==="workspace"?tr("选择工作区","Choose workspace"):tr("选择模型","Choose model");
+  const title=menu==="mcp"?tr("外部连接 · MCP","Connections · MCP"):menu==="history"||menu==="quoted"?shortcuts[3].title():menu==="manual"?tr("手动指定技能","Enter skill name"):menu==="plus"?tr("添加附件和工具","Attachments and tools"):menu==="files"?shortcuts[0].title():menu==="templates"?shortcuts[1].title():menu==="skill"?shortcuts[2].title():menu==="workspace"?tr("选择工作区","Choose workspace"):tr("选择模型","Choose model");
 
   function tool(icon:string,label:string,run:()=>void,hint=""){
     return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:12,padding:10,minHeight:46,borderRadius:9,backgroundColor:pressed?c.surface2:"transparent"})}>
@@ -499,8 +508,9 @@ export function LaunchTask({
           <Text style={{fontSize:ui,color:v.ink}}>{count+tr(" 个附件"," attachments")}</Text>
           <Icon name={expanded?"ChevronUp":"ChevronDown"} size={ui} color={v.muted}/>
         </Pressable>}
-        {!!(quote||note||command||skill||(showCards&&count)) && (
+        {!!(connections.length||quote||note||command||skill||(showCards&&count)) && (
           <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{maxHeight:2*Math.max(52,14+Math.ceil(ui*1.35)+leading(theme,19))+8}} contentContainerStyle={{flexDirection:"row",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+            {connections.map(r=>card("mcp-"+r.name,r.name,"MCP · "+r.url,()=>link({scope,items:connections.filter(t=>t.name!==r.name)}),undefined,undefined,()=>show("mcp"),"Plug"))}
             {!!note&&card("note",tr("工作区说明","Workspace instructions"),note,()=>omit(localKey),undefined,undefined,()=>show("prefs"),"Notebook")}
             {!!quote&&card("past",tr("历史对话","Past chat"),quote.title,()=>cite(undefined),undefined,undefined,()=>show("quoted"),"History")}
             {!!command&&chosen&&card("selected-command",chosen.entry.name.replace(/^skill:/,""),
@@ -593,6 +603,7 @@ export function LaunchTask({
         {menu==="prefs"&&w&&<WorkspacePrefs theme={theme} folder={w} close={()=>show("")}/>}
         {!!menu&&menu!=="prefs"&&<Modal title={title} open onOpenChange={opened=>{if(!opened)show("")}}>
           <Modal.Content>
+          {menu==="mcp"&&w&&<EndpointPanel key={scope} folder={space} theme={theme} selected={connections} apply={items=>{link({scope,items});show("")}}/>}
           {menu==="history"&&w&&<Recall view={historyView} key={space} workspace={space} theme={theme} initial={historyQuery} open={navigation?openOriginal:undefined}
             quote={hit=>{cite(hit);show("");return true}}/>}
           {menu==="quoted"&&quote&&<View style={{gap:12}}>
@@ -604,6 +615,7 @@ export function LaunchTask({
             {tool(shortcuts[0].icon,shortcuts[0].title(),()=>show(w?"files":"workspace"),w?tr("从当前工作区选择","Choose from this workspace"):tr("先选择工作区","Choose a workspace first"))}
             {tool(shortcuts[1].icon,shortcuts[1].title(),()=>show("templates"))}
             {tool(shortcuts[2].icon,shortcuts[2].title(),()=>show("skill"))}
+            {configured&&tool("Plug",tr("外部连接 · MCP","Connections · MCP"),()=>show("mcp"))}
             {home&&tool(shortcuts[3].icon,shortcuts[3].title(),()=>{setHistoryQuery("");show(localKey?"history":"workspace")})}
           </View>}
           {menu==="templates"&&<DraftPanel theme={theme} back={()=>show("plus")} draft={text} insert={value=>{
