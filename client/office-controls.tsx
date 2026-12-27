@@ -1,3 +1,5 @@
+import {receiveChat,fileItem} from "./chat-handoff";
+import {chatRoot} from "./chat-root";
 import {attachMenu,shortcuts,type Shortcut} from "./attachment-menu";
 import {workspaceLabel} from "./folder-order";
 import {sourceId} from "../shared/excerpt";
@@ -105,13 +107,10 @@ function FileChoices(props:PluginComposerPillPopoverProps & {dialog?:boolean}){
         composer.insertText(names.map(name=>"“"+name+"”").join("、"));
       }else for(const path of names){
         if(!data?.paths.includes(path))throw Error();
-        const text=tr("工作区文件路径（未附正文）","Workspace file path (contents not attached)")+" "+JSON.stringify(path);
-        if(composer.attachments.some(a=>a.item.resourceType==="file-reference"&&a.item.text===text))continue;
-        const id=crypto.randomUUID();
-        composer.addAttachment({sourceId,item:{id,resourceType:"file-reference",title:path.split("/").pop()!,
-          identifier:tr("文件路径","File path")+(path.includes("/")?" · "+path.slice(0,path.lastIndexOf("/")):""),
-          text,url:location.origin+location.pathname}});
-        added.push(id);
+        const item=fileItem(path,location.origin+location.pathname);
+        if(composer.attachments.some(a=>a.item.resourceType===item.resourceType&&a.item.text===item.text))continue;
+        composer.addAttachment({sourceId,item});
+        added.push(item.id);
       }
     }catch{
       for(const itemId of added)composer.removeAttachment({sourceId,itemId});
@@ -245,6 +244,18 @@ export function OfficeInput(props:PluginComposerPillItemProps){
     if(!cleanup)integrate(false);
     return cleanup;
   },[scope,web,active,props.layout.compact,props.theme.colors,props.theme.fontSize?.base]);
+  useEffect(()=>{
+    if(!web||!active||!agent||composers.length!==1)return;
+    const result=receiveChat(scope,agent.cwd,composers[0],location.origin+location.pathname);
+    if(!result)return;
+    if(result==="failed"||result==="occupied"){
+      warn(tr("未能转入草稿，首页仍保留原内容。","Draft kept on Home. Unable to transfer it."));return;
+    }
+    if(result==="skills"){open("skills");return}
+    const root=chatRoot(anchor.current as unknown as HTMLElement);
+    const plus=root?.querySelector<HTMLElement>('[data-testid="message-input-attach-button"]');
+    if(plus?.clientHeight&&plus.getAttribute("aria-expanded")==="false")plus.click();
+  },[web,active,scope,agent,composers]);
   const close=()=>open(undefined);
   return <View ref={anchor} collapsable={false} testID={large?"folio-composer-large":"folio-composer"} style={{flexDirection:"row",alignItems:"center",gap:6}}>
     {!!warning&&<Text accessibilityLiveRegion="polite" style={{fontSize:uiSize(props.theme,14),color:props.theme.colors.foreground}}>{warning}</Text>}

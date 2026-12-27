@@ -12,14 +12,18 @@ import {uiSize,leading} from "./visual";
 import {FileMark} from "./file-mark";
 import {draftId,readDraft,saveDraft,sentDraft} from "./drafts";
 import { palette } from "./visual";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import {prepareChat} from "./chat-handoff";
+import {DraftPanel} from "./command-panel";
+import {shortcuts} from "./attachment-menu";
+import {ModelPicker} from "./model-picker";
+import { Icon,ProviderIcon,Modal,TextInput,ScrollView } from "@getpaseo/plugin/client/ui";
 import type { Route } from "../shared/capability";
 import { workInstruction, externalInstruction } from "../shared/work-instruction";
 import { officeInstruction, externalOfficeInstruction } from "../shared/office-instruction";
 import { useDefaultModel } from "./model-manager";
 import { validDefault } from "./model-preference";
 import React, { useEffect, useState, useRef } from "react";
-import { View, Text, TextInput, Pressable, ScrollView } from "react-native";
+import { View, Text, type TextInput as NativeInput, Pressable } from "react-native";
 import {
   usePaseo,
   useWorkspace,
@@ -29,7 +33,7 @@ import {
 } from "@getpaseo/plugin/client";
 import { available, models, type Provider } from "./readiness";
 import { searchRpc, type Hit, type Result } from "../shared/search";
-import { conversationTitle, creationKey, taskPrompt } from "./launch";
+import { conversationTitle, creationKey, taskPrompt, validateRefs } from "./launch";
 type Props = Pick<PluginScreenProps, "host" | "theme" | "navigation"> & {
   spaces: readonly WorkspaceRef[];
   compact?: boolean;
@@ -90,7 +94,7 @@ export function LaunchTask({
     [revision, refresh] = useState(0);
   const [catalogError,setCatalogError]=useState(false);
   const [focused,focus]=useState(false);
-  const input=useRef<TextInput>(null);
+  const input=useRef<NativeInput>(null);
   const verify=useRpc(reviewRpc);
   const draft=draftId(host.id,draftFolder);
   useEffect(()=>{
@@ -114,6 +118,21 @@ export function LaunchTask({
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
     [created, setCreated] = useState("");
+  // After resizing, Paseo's hidden measuring textarea may still have desktop
+  // width. Restore the page offset when the bottom sheet returns focus.
+  const offset=useRef<number|undefined>(undefined);
+  const menuOpen=!!menu;
+  useEffect(()=>{
+    if(!banner||typeof window==="undefined")return;
+    if(menuOpen){offset.current=window.scrollX;return}
+    const x=offset.current;
+    if(x===undefined)return;
+    offset.current=undefined;
+    const frame=requestAnimationFrame(()=>{
+      if(window.scrollX!==x&&input.current)window.scrollTo(x,window.scrollY);
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[menuOpen,banner]);
   const pref = useDefaultModel(host.id),
     manual = useRef(false);
   const lock = useRef(false),
@@ -210,25 +229,17 @@ export function LaunchTask({
       style={{
         ...chip,
         ...(compact ? {paddingHorizontal:7,minHeight:44} : {}),
-        ...(label===tr("执行任务","Run task")&&!compact?{paddingHorizontal:19,paddingVertical:11,borderRadius:22}:{}),
-        ...(compact && label===tr("执行任务","Run task") ? {width:44,justifyContent:"center" as const,borderRadius:18} : {}),
-        maxWidth:"100%",backgroundColor: primary ? (label.includes(tr("处理文件","File access"))||label.endsWith(tr("优先","preferred"))?v.tint:v.accent) : /^(工作区|助手|模型|选择|Workspace|Agent|Model|Choose)/.test(label)?"transparent":c.surface1,
+        maxWidth:"100%",backgroundColor:primary?v.solid:c.surface1,
         borderWidth: 0,
         flexDirection: "row", gap: 6, alignItems: "center",
         opacity: disabled || busy ? 0.55 : 1,
       }}
     >
-      {label===tr("添加文件","Add files")?<Icon name="Paperclip" size={15} color={c.foregroundMuted}/>:label.startsWith(tr("工作区","Workspace")) || label===tr("选择文件夹","Choose folder") ? <Icon name="Folder" size={14} color={c.foregroundMuted}/> : label.startsWith(tr("助手","Agent"))||label===tr("选择助手","Choose agent") ? <Icon name="Bot" size={14} color={c.foregroundMuted}/> : label.startsWith(tr("模型","Model"))||label===tr("选择模型","Choose model") ? <Icon name="Cpu" size={14} color={c.foregroundMuted}/> : label.startsWith(tr("技能","Skill")) ? <Icon name="Puzzle" size={14} color={c.foregroundMuted}/> : label.includes(tr("处理文件","File access")) ? <Icon name="Briefcase" size={14} color={primary?v.ink:c.foregroundMuted}/> : label===tr("执行任务","Run task") ? <Icon name="ArrowUp" size={compact?19:14} color={v.onAccent}/> : null}
-      {!(compact && label===tr("执行任务","Run task")) && <Text
-        style={{
-          fontSize:uiSize(theme,13),flexShrink:1,
-          color: primary ? (label.includes(tr("处理文件","File access"))||label.endsWith(tr("优先","preferred"))?v.ink:v.onAccent) : c.foreground,
-          fontWeight: primary ? "600" : "400",
-        }}
-      >
-        {label===tr("执行任务","Run task")?tr("发送","Send"):label.replace(/^(工作区|助手|模型|Workspace|Agent|Model) · /,"").replace(tr("技能（可选）","Skill (optional)"),tr("技能","Skill"))}
-      </Text>}
-      {/^(工作区|助手|模型|选择|Workspace|Agent|Model|Choose)/.test(label)&&<Icon name="ChevronDown" size={13} color={c.foregroundMuted}/>}
+      {/^(工作区|选择文件夹|Workspace|Choose folder)/.test(label)&&<Icon name="Folder" size={14} color={c.foregroundMuted}/>}
+      <Text style={{fontSize:uiSize(theme,14),flexShrink:1,color:primary?v.onSolid:c.foreground,fontWeight:primary?"600":"400"}}>
+        {label.replace(/^(工作区|Workspace) · /,"")}
+      </Text>
+      {/^(工作区|选择文件夹|Workspace|Choose folder)/.test(label)&&<Icon name="ChevronDown" size={13} color={c.foregroundMuted}/>}
     </Pressable>
   );
   function switchSpace(id: string) {
@@ -259,7 +270,7 @@ export function LaunchTask({
       if (n === serial.current) setSearching(false);
     }
   }
-  const valid =
+  const configured =
     !!w &&
     !!snapshot?.directory &&
     (!lockedWorkspace || (w.id === lockedWorkspace.id && directory === lockedWorkspace.directory)) &&
@@ -268,10 +279,10 @@ export function LaunchTask({
         prior.current.directory === directory)) &&
     !!active &&
     modelValid &&
-    !!text.trim() &&
     (!skill || /^[\w.:/-]{1,100}$/.test(skill));
-  async function execute() {
-    if (!valid || !w || !snapshot || !navigation || lock.current || created)
+  const valid=configured&&!!text.trim();
+  async function execute(action?:"upload"|"skills") {
+    if (!(action?configured:valid) || !w || !snapshot || !navigation || lock.current || created)
       return;
     lock.current = true;
     setBusy(true);
@@ -279,8 +290,9 @@ export function LaunchTask({
     show("");
     let started=false;
     try {
+      if(action)validateRefs(selected);
       const prompt =
-        taskPrompt(text, selected, skill,english()) +
+        (action&&!text.trim()?"":taskPrompt(text, action?[]:selected, skill,english())) +
         (office && !legacy ? (route==="external"?tr("\n优先使用已授权的第三方工具，保留原件。","\nPrefer authorized third-party tools. Keep originals."):tr("\n优先使用内置办公工具，保留原件。","\nPrefer built-in office tools. Keep originals.")) : "") +
         (office && legacy ? "\n\n" + (route==="external"?externalInstruction+"\n\n"+externalOfficeInstruction:workInstruction+"\n\n"+officeInstruction) : "");
       const config = { provider: provider + "/" + model };
@@ -303,21 +315,24 @@ export function LaunchTask({
       const signature = JSON.stringify([
         w.id,
         current.workspaceDirectory,
-        config,
-        prompt,
+        config,action,selected,prompt,
       ]);
       if (attempt.current?.signature !== signature)
         attempt.current = { signature, key: creationKey() };
       const agent = await handle.agents.create({
         config,
-        prompt,
+        ...(action?{}:{prompt}),
         ...(office ? { metadata: { "folio.office": true, "folio.route":route, "folio.guide":legacy?0:1 } } : {}),
         idempotencyKey: attempt.current.key,
-        title: conversationTitle(text,planDraft),
+        title: conversationTitle(text,planDraft)||undefined,
       });
       started=true;markRecovered(false);
-      sentDraft(draft,text);
-      if(readFiles(filesKey)===selected)saveFiles(filesKey,[]);
+      if(action){
+        prepareChat(JSON.stringify([host.id,w.id,agent.id]),{action,provider,prompt:prompt.trim(),draft,text,filesKey,refs:selected,directory});
+      }else{
+        sentDraft(draft,text);
+        if(readFiles(filesKey)===selected)saveFiles(filesKey,[]);
+      }
       setCreated(agent.id);
       await planDraft?.created(agent.id);
       navigation.openAgent({ agentId: agent.id, serverId: host.id });
@@ -350,11 +365,25 @@ export function LaunchTask({
   const toggle = (key: string) => show(menu === key ? "" : key);
   const inlineAgent=(banner||!!lockedWorkspace)&&spaces.length===1;
   const selectedModel=modelLabel(provider,options.find(m=>m.id===model)??{id:model});
-  const agentButton=btn(
-            loading?tr("正在查找助手…","Finding agents…"):active ? tr("助手 · ","Agent · ") + (active.label || provider) + (compact&&modelValid?" · "+selectedModel:"") : tr("选择助手","Choose agent"),
-            () => toggle("provider"),
-            loading || !!created,
-          );
+  const ui=uiSize(theme,14);
+  const title=menu==="plus"?tr("添加附件和工具","Attachments and tools"):menu==="files"?shortcuts[0].title():menu==="templates"?shortcuts[1].title():menu==="skill"?shortcuts[2].title():menu==="workspace"?tr("选择工作区","Choose workspace"):tr("选择模型","Choose model");
+  const transfer=banner&&!planDraft&&!continuation&&!lockedWorkspace&&typeof document!=="undefined";
+  function tool(icon:string,label:string,run:()=>void,hint=""){
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:12,padding:10,minHeight:46,borderRadius:9,backgroundColor:pressed?c.surface2:"transparent"})}>
+      <Icon name={icon} size={ui+3} color={v.muted}/>
+      <View style={{flex:1,gap:3}}>
+        <Text style={{color:v.ink,fontSize:ui}}>{label}</Text>
+        {!!hint&&<Text style={muted}>{hint}</Text>}
+      </View>
+      <Icon name="ChevronRight" size={ui} color={v.muted}/>
+    </Pressable>
+  }
+  function start(action:"upload"|"skills"){
+    if(!w)return show("workspace");
+    if(!configured)return show("model");
+    void execute(action);
+  }
+  const next=!w?tr("请先选择工作区","Choose a workspace first"):!configured?tr("请先选择模型","Choose a model first"):tr("打开新对话，保留草稿，不自动发送","Open a new chat with your draft, without sending");
   return (
     <View style={{ marginTop:banner?4:0,marginBottom: banner?14:36, gap: 10 }}>
       <View
@@ -363,11 +392,32 @@ export function LaunchTask({
           borderColor: focused?c.foregroundMuted:v.line,
           borderRadius: 15,
 
-          backgroundColor: c.surface0,
-          padding: compact?10:14,
-          gap: 11,
+          backgroundColor: c.surface1,
+          padding: compact?9:12,
+          gap: 7,
         }}
       >
+        {!!selected.length && (
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            {selected.map((r) => (
+              <View key={r.path} style={{maxWidth:"100%",flexDirection:"row",alignItems:"center",backgroundColor:c.surface2,borderRadius:8,borderLeftWidth:3,borderLeftColor:v.muted}}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr("预览 ","Preview ")+r.path} onPress={()=>preview(r)}
+                  style={{flexShrink:1,minHeight:40,flexDirection:"row",gap:7,alignItems:"center",paddingLeft:10}}>
+                  <FileMark path={r.path} theme={theme} compact/>
+                  <View style={{flexShrink:1}}>
+                    <Text numberOfLines={1} ellipsizeMode="middle" style={{color:v.ink,fontSize:uiSize(theme,14)}}>{r.path.split("/").pop()}</Text>
+                    <Text numberOfLines={1} style={muted}>{workspaceLabel(snapshot)+"/"+r.path.slice(0,r.path.lastIndexOf("/")+1)}</Text>
+                    {!!r.excerpt&&<Text numberOfLines={2} style={muted}>{r.excerpt}</Text>}
+                  </View>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr("移除 ","Remove ")+r.path} disabled={busy||!!created}
+                  style={{minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center"}} onPress={()=>pick(list=>list.filter(x=>x.path!==r.path))}>
+                  <Icon name="X" size={15} color={v.muted}/>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        )}
         <TextInput
           ref={input} accessibilityLabel={tr("办公任务","Task prompt")}
           placeholder={tr("描述任务，或添加文件一起讨论…","Describe a task or attach files to discuss…")} onFocus={()=>focus(true)} onBlur={()=>focus(false)}
@@ -380,32 +430,12 @@ export function LaunchTask({
           style={{
             ...(focusId?{outlineWidth:0}:{}),
             fontSize:(theme.fontSize?.content??15),
-            minHeight: compact?Math.max(52,Math.ceil((theme.fontSize?.content??15)*3.6)):64,lineHeight:Math.ceil((theme.fontSize?.content??15)*1.65),
+            minHeight: Math.max(62,Math.ceil((theme.fontSize?.content??15)*3.6)),maxHeight:240,padding:6,lineHeight:Math.ceil((theme.fontSize?.content??15)*1.5),
             color: c.foreground,
             textAlignVertical: "top",
           }}
         />
         {recovered&&!created&&!!text&&<Text accessibilityLiveRegion="polite" style={{...muted,color:v.muted}}>{tr("草稿已恢复。请核对附件和权限。","Draft restored. Check attachments and permissions.")}</Text>}
-        {!!selected.length && (
-          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-            {selected.map((r) => (
-              <View key={r.path} style={{maxWidth:"100%",flexDirection:"row",alignItems:"center",backgroundColor:c.surface1,borderRadius:8}}>
-                <Pressable accessibilityRole="button" accessibilityLabel={tr("预览 ","Preview ")+r.path} onPress={()=>preview(r)}
-                  style={{flexShrink:1,minHeight:40,flexDirection:"row",gap:7,alignItems:"center",paddingLeft:10}}>
-                  <FileMark path={r.path} theme={theme} compact/>
-                  <View style={{flexShrink:1}}>
-                    <Text numberOfLines={1} ellipsizeMode="middle" style={{color:v.ink,fontSize:uiSize(theme,14)}}>{r.path}</Text>
-                    {!!r.excerpt&&<Text numberOfLines={2} style={muted}>{r.excerpt}</Text>}
-                  </View>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={tr("移除 ","Remove ")+r.path} disabled={busy||!!created}
-                  style={{minWidth:40,minHeight:40,alignItems:"center",justifyContent:"center"}} onPress={()=>pick(list=>list.filter(x=>x.path!==r.path))}>
-                  <Icon name="X" size={15} color={v.muted}/>
-                </Pressable>
-              </View>
-            ))}
-          </View>
-        )}
         <View
           style={{
             flexDirection: "row",
@@ -415,18 +445,24 @@ export function LaunchTask({
             paddingTop:4,
           }}
         >
-          <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",flexGrow:1,flexShrink:1,gap:5}}>
-          {btn(tr("添加文件","Add files"), () => toggle("files"), !w || !!created)}
-          {banner&&btn(tr("模板","Templates"),()=>toggle("templates"),!!created)}
-          {!!skill && btn(tr("技能 · ","Skill · ")+skill,()=>toggle("skill"),!!created)}
-          <Pressable accessibilityRole="checkbox" accessibilityLabel={tr("处理文件","File access")} accessibilityState={{checked:office}} disabled={busy||!!created} onPress={()=>setOffice(!office)}
-            style={{flexDirection:"row",alignItems:"center",paddingVertical:9,paddingHorizontal:compact?4:10,gap:6,borderRadius:9,backgroundColor:office?v.soft:"transparent"}}>
-            <Icon name={office?"SquareCheck":"Square"} size={15} color={office?v.emphasis:c.foregroundMuted}/>
-            <Text style={{fontSize:uiSize(theme,13),color:office?v.emphasis:c.foreground}}>{tr("允许处理文件","Allow file access")}</Text>
+          {!created&&<>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("添加附件","Add attachment")} accessibilityState={{expanded:menu==="plus"}} disabled={busy} onPress={()=>show("plus")}
+            style={({pressed})=>({width:44,height:44,alignItems:"center",justifyContent:"center",borderRadius:22,backgroundColor:pressed?c.surface2:"transparent"})}>
+            <Icon name="Plus" color={v.ink} size={ui+5}/>
           </Pressable>
-          {inlineAgent&&agentButton}
-          {!compact&&active&&modelValid&&btn(tr("模型 · ","Model · ")+selectedModel,()=>toggle("model"),!!created)}
-          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("选择模型","Choose model")} disabled={busy||loading} onPress={()=>show("model")}
+            style={({pressed})=>({flexDirection:"row",gap:6,alignItems:"center",paddingHorizontal:4,minHeight:44,maxWidth:"48%",flexShrink:1,borderRadius:9,backgroundColor:pressed?c.surface2:"transparent"})}>
+            {active?<ProviderIcon provider={provider} hostId={host.id} size={ui+2} color={v.muted}/>:<Icon name="Bot" size={ui+2} color={v.muted}/>}
+            <Text numberOfLines={1} ellipsizeMode="middle" style={{color:v.ink,fontSize:ui,flexShrink:1}}>{loading?tr("加载中…","Loading…"):active&&modelValid?selectedModel:tr("选择模型","Choose model")}</Text>
+            <Icon name="ChevronDown" size={ui} color={v.muted}/>
+          </Pressable>
+          <Pressable accessibilityRole="checkbox" accessibilityLabel={tr("处理文件","File access")} accessibilityState={{checked:office}} disabled={busy} onPress={()=>setOffice(!office)}
+            style={{flexDirection:"row",alignItems:"center",justifyContent:"center",minWidth:44,minHeight:44,paddingHorizontal:6,gap:6,borderRadius:9,backgroundColor:office?v.soft:"transparent"}}>
+            <Icon name={office?"ShieldCheck":"Shield"} size={ui+2} color={office?v.emphasis:v.muted}/>
+            {!compact&&<Text style={{fontSize:ui,color:office?v.ink:v.muted}}>{tr("允许处理文件","Allow file access")}</Text>}
+          </Pressable>
+          <View style={{flex:1}}/>
+          </>}
           {created ? (
             <View style={{ flexDirection: "row", gap: 6 }}>
               {btn(tr("打开对话","Open chat"), () =>
@@ -435,12 +471,12 @@ export function LaunchTask({
               {btn(tr("新任务","New task"), reset, false, true)}
             </View>
           ) : (
-            btn(
-              busy ? tr("正在创建…","Creating…") : tr("执行任务","Run task"),
-              () => void execute(),
-              !valid || !navigation,
-              true,
-            )
+            <Pressable accessibilityRole="button" accessibilityLabel={tr("发送","Send")} accessibilityState={{busy,disabled:busy||!valid||!navigation}}
+              disabled={busy||!valid||!navigation} onPress={()=>void execute()} style={{height:44,width:44,justifyContent:"center",alignItems:"center"}}>
+              <View style={{height:36,width:36,borderRadius:18,alignItems:"center",justifyContent:"center",backgroundColor:valid?v.solid:c.surface2}}>
+                <Icon name={busy?"Loader":"ArrowUp"} size={19} color={valid?v.onSolid:v.muted}/>
+              </View>
+            </Pressable>
           )}
         </View>
         {office && (
@@ -461,7 +497,19 @@ export function LaunchTask({
             <Text style={muted}>{route==="external"?tr("第三方工具优先，内置工具后备。","Use plugins first, then built-in tools."):tr("内置检索、读取与 Office 生成优先。","Prefer built-in search, reading and Office tools.")} {tr("仅按已授予的权限访问当前文件夹。","Use only granted permissions in this folder.")}</Text></>}
           </View>
         )}
-        {menu === "workspace" && (
+        {!!skill&&btn(tr("技能 · ","Skill · ")+skill,()=>show("skill"),busy||!!created)}
+        {!!menu&&<Modal title={title} open onOpenChange={opened=>{if(!opened)show("")}}>
+          <Modal.Content>
+          {menu==="plus"&&<View style={{gap:3}}>
+            {transfer&&tool("Paperclip",tr("上传文件或图片","Upload files or images"),()=>start("upload"),next)}
+            {tool(shortcuts[0].icon,shortcuts[0].title(),()=>show(w?"files":"workspace"),w?tr("从当前工作区选择","Choose from this workspace"):tr("先选择工作区","Choose a workspace first"))}
+            {tool(shortcuts[1].icon,shortcuts[1].title(),()=>show("templates"))}
+            {tool(shortcuts[2].icon,shortcuts[2].title(),()=>show("skill"))}
+          </View>}
+          {menu==="templates"&&<DraftPanel theme={theme} back={()=>show("plus")} draft={text} insert={value=>{
+            type(value);markRecovered(false);saveDraft(draft,value);show("");requestAnimationFrame(()=>input.current?.focus());return true;
+          }}/>}
+          {menu === "workspace" && (
           <View style={{ gap: 5 }}>
             {spaces.length ? (
               spaces.map((s) => (
@@ -483,77 +531,20 @@ export function LaunchTask({
             )}
           </View>
         )}
-        {menu==="provider" && active && <View style={{gap:6}}>
-          {btn(modelValid?tr("模型 · ","Model · ")+selectedModel:tr("选择模型","Choose model"),()=>toggle("model"),!!created)}
-          <Text style={muted}>{tr("切换助手","Switch agent")}</Text>
-        </View>}
-        {menu === "provider" && (
-          <View style={{ gap: 5 }}>
-            {validDefault(pref, providers) &&
-              btn(tr("使用默认模型","Use default model"), () => {
-                manual.current = false;
-                setProvider(pref!.provider);
-                setModel(pref!.model);
-                show("");
-              })}
-            {ready.map((p) => (
-              <Pressable
-                key={p.provider}
-                accessibilityRole="button"
-                onPress={() => {
-                  manual.current = true;
-                  setProvider(p.provider);
-                  const m = models(p);
-                  setModel(
-                    (
-                      m.find((a) => a.isDefault) ??
-                      (m.length === 1 ? m[0] : undefined)
-                    )?.id ?? "",
-                  );
-                  show(m.length === 1 ? "" : "model");
-                }}
-                style={chip}
-              >
-                <Text style={{ color: c.foreground }}>
-                  {p.label || p.provider}
-                </Text>
-              </Pressable>
-            ))}
-            {!ready.length && (
-              <Text style={muted}>
-                {tr("暂无就绪助手，请在 Paseo 设置中启用并配置登录。","Enable an agent and sign in via Paseo settings.")}</Text>
-            )}
-            {btn(tr("技能（可选）","Skill (optional)"),()=>toggle("skill"),!!created)}
-            {btn(tr("重新检测","Check again"), () => refresh((v) => v + 1), loading)}
+        {menu==="model"&&<>
+          <ModelPicker ready={ready} theme={theme} provider={provider} model={model} hostId={host.id} choose={(id,m)=>{
+            manual.current=true;if(provider!==id)setSkill("");setProvider(id);setModel(m);show("");
+          }}/>
+          <View style={{flexDirection:"row",gap:8,flexWrap:"wrap"}}>
+          {validDefault(pref,providers)&&btn(tr("使用默认模型","Use default model"),()=>{
+            manual.current=false;if(provider!==pref!.provider)setSkill("");setProvider(pref!.provider);setModel(pref!.model);show("");
+          })}
+          {btn(tr("重新检测","Check again"),()=>refresh(n=>n+1),loading)}
           </View>
-        )}
-        {menu === "model" && (
-          <ScrollView
-            nestedScrollEnabled
-            style={{ maxHeight: 220 }}
-            contentContainerStyle={{ gap: 4 }}
-          >
-            {options.map((m) => (
-              <Pressable
-                key={m.id}
-                accessibilityRole="button"
-                onPress={() => {
-                  manual.current = true;
-                  setModel(m.id);
-                  show("");
-                }}
-                style={{
-                  ...chip,
-                  backgroundColor: model === m.id ? c.surface2 : c.surface1,
-                }}
-              >
-                <Text style={{ color: c.foreground }}>{modelLabel(provider,m)}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        )}
+        </>}
         {menu === "skill" && (
           <View style={{ gap: 5 }}>
+            {transfer&&tool("Sparkles",tr("在新对话中选择技能或命令","Choose skills or commands in a new chat"),()=>start("skills"),next)}
             <Text style={muted}>
               {tr("输入助手已安装的技能名，作为执行偏好。实际加载由助手决定。","Enter an installed skill as a preference. The agent controls loading.")}</Text>
             <TextInput
@@ -609,6 +600,7 @@ export function LaunchTask({
                 return (
                   <Pressable
                     accessibilityRole="checkbox"
+                    accessibilityLabel={r.path}
                     accessibilityState={{ checked }}
                     key={r.path}
                     disabled={!checked && selected.length >= 8}
@@ -623,9 +615,10 @@ export function LaunchTask({
                   >
                     <Text style={{ fontSize:uiSize(theme,15), color: c.foreground, fontWeight: "500" }}>
                       {checked ? "✓ " : "＋ "}
-                      {r.path}
+                      {r.path.split("/").pop()}
                     </Text>
-                    {!!r.excerpt&&<Text numberOfLines={2} style={muted}>{place(r.location)} · {r.excerpt}</Text>}
+                    {r.path.includes("/")&&<Text numberOfLines={2} style={muted}>{r.path.slice(0,r.path.lastIndexOf("/"))}</Text>}
+                    {!!r.excerpt&&r.location!=="文件名"&&<Text numberOfLines={2} style={muted}>{place(r.location)} · {r.excerpt}</Text>}
                   </Pressable>
                 );
               })}
@@ -635,7 +628,9 @@ export function LaunchTask({
             {btn(tr("完成选择","Done"), () => show(""))}
           </View>
         )}
-        {(!!selected.length||!!lockedWorkspace||!spaces.length)&&<Text style={muted}>{!spaces.length?tr("点击下方「选择文件夹」查看如何添加文件夹。","Choose Select folder below for instructions."):lockedWorkspace?tr("新对话将收到所选资料路径，不继承原对话或授权。","Only selected references are included. Chat history and permissions stay separate."):tr("将发送文件路径和已选摘录。","Includes file paths and selected excerpts.")}</Text>}
+          </Modal.Content>
+        </Modal>}
+        {(!!selected.length||!!lockedWorkspace||!spaces.length)&&<Text style={muted}>{!spaces.length?tr("请选择工作区以添加文件夹。","Choose Select folder below for instructions."):lockedWorkspace?tr("新对话将收到所选资料路径，不继承原对话或授权。","Only selected references are included. Chat history and permissions stay separate."):tr("将发送文件路径和已选摘录。","Includes file paths and selected excerpts.")}</Text>}
         {!!text.trim()&&!loading&&!created&&!menu&&!!spaces.length&&(!w||ready.length>0&&!catalogError&&(!active||!modelValid)&&(manual.current||!pref||validDefault(pref,providers)))&&<Text style={muted}>{!w?tr("请选择存放资料的文件夹。","Choose a folder for your files."):!active?tr("请选择助手。","Choose an agent."):tr("请为这个助手选择模型。","Choose a model for this agent.")}</Text>}
         {!loading&&!created&&!menu&&(catalogError||!ready.length||(!manual.current&&!!pref&&!validDefault(pref,providers)))&&<View style={{flexDirection:"row",alignItems:"center",gap:10,flexWrap:"wrap"}}>
           <Text accessibilityLiveRegion="polite" style={{...muted,flexGrow:1,flexBasis:195,color:v.muted}}>{catalogError?tr("无法读取助手列表，草稿已保留。","Agent list unavailable. Draft kept."):!ready.length?tr("暂无可用模型，可先浏览文件。","No models available. You can still browse files."):tr("默认模型暂不可用，请手动选择。","Default unavailable. Choose a model manually.")}</Text>
@@ -658,21 +653,7 @@ export function LaunchTask({
             () => toggle("workspace"),
             !!created || !!lockedWorkspace || spaces.length===1,
           )}
-          {agentButton}
-          {active&&!modelValid&&menu!=="provider"&&btn(
-            tr("选择模型","Choose model"),
-            () => toggle("model"),
-            !active || !!created,
-          )}
-          {loading && <Text style={muted}>{tr("检测助手中…","Checking agents…")}</Text>}
         </View>}
-
-      {banner&&menu==="templates"&&!busy&&!created&&<View style={{flexDirection:"row",justifyContent:"center",flexWrap:"wrap",gap:8}}>
-       {[[tr("整理要点","Summarize"),tr("请整理以下内容，提炼要点、结论和待确认事项。","Summarize the following, including key points, conclusions and open questions.")],[tr("对比文件","Compare files"),tr("请对比所选文件，列出主要差异、影响和对应位置。","Compare the selected files. List the differences, their impact and source locations.")],[tr("起草内容","Draft"),tr("请根据以下目标、读者和要求起草初稿。","Write a first draft for the following goal, audience and requirements.")],[tr("拆分任务","Plan steps"),tr("请将以下目标拆分为可执行的步骤，列出依赖关系和完成标准。","Break this goal into steps, dependencies and acceptance criteria.")]].map(([name,prompt])=>
-        <Pressable key={name} accessibilityRole="button" accessibilityLabel={name} onPress={()=>{const value=prompt.slice(0,Math.max(0,11999-text.length))+(text.length<12000?"\n":"")+text;show("");type(value);saveDraft(draft,value);input.current?.focus()}} style={{minHeight:40,paddingHorizontal:12,paddingVertical:10,justifyContent:"center",backgroundColor:c.surface0,borderRadius:22,borderColor:v.line,borderWidth:1}}>
-         <Text style={{fontSize:uiSize(theme,14),color:v.emphasis}}>{name}</Text>
-        </Pressable>)}
-      </View>}
     </View>
   );
 }

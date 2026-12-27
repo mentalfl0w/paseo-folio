@@ -76,7 +76,15 @@ try {
     await text("今天想做什么？").waitFor();
   }
   console.log("Verified draft, native tools and folder filters in the unified sidebar");
-  await text("添加文件").click();
+  await label("添加附件").click();
+  await text("办公模板").click();
+  await text("起草文稿").click();
+  await label("填写要求").fill("保留原稿");
+  await text("放入输入框").click();
+  assert.match(await prompt.inputValue(),/^草稿 Draft[\s\S]+保留原稿/);
+  await prompt.fill("草稿 Draft");
+  await label("添加附件").click();
+  await text("引用文件").click();
   await text("＋ Notes.md").click();
   await text("完成选择").click();
   await label("预览 Notes.md").click();
@@ -181,6 +189,14 @@ try {
     assert.deepEqual(result,[4,"cover"]);
     console.log("Verified proportional landscape at",width);
   }
+  await prompt.fill("会议记录");
+  await label("添加附件").click();
+  await text("办公模板").click();
+  await text("整理要点").click();
+  await text("放入输入框").click();
+  await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-label")==="办公任务" && window.scrollX===0);
+  assert.match(await prompt.inputValue(),/^会议记录[\s\S]+待确认事项/);
+  console.log("Verified compact template insertion and composer focus");
 } catch(error) {
   if(page)console.error((await page.locator("body").innerText()).slice(-600));
   throw error;

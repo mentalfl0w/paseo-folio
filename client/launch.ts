@@ -15,16 +15,20 @@ export function handoffRefs(paths: readonly string[]): Hit[] {
       paths.some(p => officePath(p) !== p)) throw Error(tr("交接资料无效","Invalid handoff"));
   return paths.map(path => ({ path, location: tr("当前文件","Current file"), excerpt: "" }));
 }
-export function taskPrompt(text: string, refs: readonly Hit[], skill = "",en=false) {
-  if (!text.trim() || text.length > 12000 || refs.length > 8)
-    throw Error(tr("任务内容无效","Invalid task"));
-  if (skill && !/^[\w.:/-]{1,100}$/.test(skill)) throw Error(tr("技能名称无效","Invalid skill name"));
+export function validateRefs(refs:readonly Hit[]) {
+  if(refs.length>8)throw Error(tr("任务内容无效","Invalid task"));
   const paths = new Set<string>();
   for (const ref of refs) {
     if (officePath(ref.path) !== ref.path || paths.has(ref.path))
       throw Error(tr("资料路径无效","Invalid file path"));
     paths.add(ref.path);
   }
+}
+export function taskPrompt(text: string, refs: readonly Hit[], skill = "",en=false) {
+  if (!text.trim() || text.length > 12000)
+    throw Error(tr("任务内容无效","Invalid task"));
+  if (skill && !/^[\w.:/-]{1,100}$/.test(skill)) throw Error(tr("技能名称无效","Invalid skill name"));
+  validateRefs(refs);
   return (
     (skill
       ? en?"Use the available skill "+skill+" if supported.\n":"请优先使用已加载技能 " + skill + "；如果不可用，请说明。\n"
