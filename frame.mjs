@@ -79,10 +79,41 @@ async function show() {
         headings[event.data.index]?.scrollIntoView({ block: "start" });
     });
     const capture = () => {
-      const text = window.getSelection()?.toString().trim();
+      const selection=window.getSelection();
+      const text=selection?.toString().trim();
+      let revision;
+      if(text&&selection.rangeCount===1){
+        const range=selection.getRangeAt(0).cloneRange();
+        const node=range.startContainer;
+        const p=(node.nodeType===1?node:node.parentElement)?.closest("article p");
+        // Chromium triple-click often ends at offset zero in the next block.
+        if(p&&!p.contains(range.endContainer)){
+          const clipped=range.cloneRange();
+          clipped.setEnd(p,p.childNodes.length);
+          if(clipped.toString().trim()===text)range.setEnd(p,p.childNodes.length);
+        }
+        if(p&&p.contains(range.endContainer)){
+          // A range beginning inside a deletion loses its wrapper when cloned.
+          // Take two prefixes from the paragraph start so wrappers survive.
+          const prefix=(node,offset)=>{
+            const r=document.createRange();
+            r.setStart(p,0);r.setEnd(node,offset);
+            const fragment=r.cloneContents();
+            fragment.querySelectorAll("del").forEach(d=>d.remove());
+            return fragment.textContent;
+          };
+          const left=prefix(node,range.startOffset);
+          const raw=prefix(range.endContainer,range.endOffset).slice(left.length);
+          const paragraph=prefix(p,p.childNodes.length);
+          const cell=p.closest("td,th"),cells=[...paper.querySelectorAll("article td,article th")];
+          const start=left.length+raw.length-raw.trimStart().length;
+          const anchor={paragraph,start,...cell?{cell:cells.indexOf(cell),cells:cells.length}:{}};
+          revision={text:raw.trim(),anchor,pending:[...p.querySelectorAll("ins")].some(ins=>range.intersectsNode(ins))};
+        }
+      }
       if (text)
         send({
-          kind: "quote",
+          kind: "quote",revision,
           text: text.slice(0, 4000),
           long: text.length > 4000,
         });

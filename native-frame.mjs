@@ -1,6 +1,12 @@
 // Only the document's own revision elements are annotated, never the host.
 export function connectNative(paper){
- let selected=[];
+ let selected=[],target,raf;
+ const focus=node=>{
+   target=node;
+   cancelAnimationFrame(raf);
+   raf=requestAnimationFrame(()=>target?.scrollIntoView({block:"center",inline:"nearest"}));
+ };
+ window.addEventListener("resize",()=>{if(target)focus(target)});
  const style=document.createElement("style");
  style.textContent=`
    main article [data-revision]{cursor:pointer;text-underline-offset:3px}
@@ -12,6 +18,9 @@ export function connectNative(paper){
    main article del[data-revision][data-kept="false"],main article ins[data-revision][data-kept="false"]{display:none}
    main article [data-revision][data-kept="true"]{text-decoration:none;color:inherit;background:none}
    main[data-mode=read][data-native] article p:not([class*=heading]):not([class*=title]) span{font-size:max(1em,var(--native-text))!important}
+   main[data-native][data-mode=read] article td p{margin:5px 0!important}
+   main[data-native][data-mode=read] article td{padding:6px 10px!important}
+   main[data-native][data-mode=read][data-night] article :is(td,th){background:#242628!important;border-color:#707578!important}
    main article p[data-reading]{outline:2px solid #359b82;outline-offset:4px}
  `;
  document.head.append(style);
@@ -28,8 +37,13 @@ export function connectNative(paper){
    selected.forEach(n=>n.removeAttribute("data-reading"));
    selected=[];
    if(m.selection){
-     const matches=[...paper.querySelectorAll("article p")].filter(p=>p.textContent.includes(m.selection));
-     if(matches.length===1){selected=matches;matches[0].dataset.reading="";matches[0].scrollIntoView({block:"center"})}
+     const scope=m.anchor?.cell==null?paper:paper.querySelectorAll("article td,article th")[m.anchor.cell];
+     const matches=[...(scope?.querySelectorAll("article p")||[])].filter(p=>{
+       const copy=p.cloneNode(true);
+       copy.querySelectorAll("del").forEach(d=>d.remove());
+       return m.anchor?copy.textContent===m.anchor.paragraph:copy.textContent.includes(m.selection);
+     });
+     if(matches.length===1){selected=matches;matches[0].dataset.reading="";focus(matches[0])}
      return;
    }
    const nodes=[...paper.querySelectorAll("article ins,article del")];
@@ -52,6 +66,6 @@ export function connectNative(paper){
      else n.dataset.kept=String(m.choices[index]===(tag==="ins"));
      if(index===m.index)active=n.closest("p")||n;
    }
-   active?.scrollIntoView({block:"center"});
+   focus(active);
  });
 }

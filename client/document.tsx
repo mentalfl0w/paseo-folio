@@ -1,3 +1,4 @@
+import {wordAnchor,type WordAnchor} from "../shared/word-review";
 import {NativeReview} from "./native-review";
 import {addQuote,attachmentKey,draftId} from "./drafts";
 import {palette} from "./visual";
@@ -157,6 +158,7 @@ function Reader({
   const [outline, list] = useState<string[]>([]);
   const [count, total] = useState(0);
   const [expanded, expand] = useState(false);
+  const [revision,prepare]=useState<{text:string;anchor?:WordAnchor;pending:boolean}>();
   const [quote, choose] = useState("");
   const [notice, tell] = useState("");
   const [mark,markSelection]=useState<{index:number;paragraph:string;text:string}>();
@@ -224,6 +226,9 @@ function Reader({
       if ("count" in m && typeof m.count === "number") total(m.count);
     }
     if (m.kind === "quote" && "text" in m && typeof m.text === "string") {
+      const r=("revision" in m?m.revision:null) as {text?:unknown;anchor?:unknown;pending?:unknown}|null;
+      const parsed=wordAnchor.safeParse(r?.anchor);
+      prepare(parsed.success&&typeof r?.text==="string"?{text:r.text,anchor:parsed.data,pending:r.pending===true}:undefined);
       choose(m.text.slice(0, 4000));
       tell("long" in m && m.long ? tr("仅保留前 4000 字","First 4,000 characters only") : "");
     }
@@ -279,8 +284,9 @@ function Reader({
   };
   const review=useInlineReview({workspaceId,theme,file,host},html,bytes);
   const [native,track]=useState<string|null>(null);
+  const selected=revision?.text??quote;
   const canTrack=layout.platform==="web"&&relative&&/\.docx$/.test(relative)&&!!html;
-  if(native!==null&&bytes&&relative&&canTrack)return <NativeReview key={relative} {...{theme,host,workspaceId,tab,bytes,html}} source={relative} selection={native} exit={()=>track(null)}
+  if(native!==null&&bytes&&relative&&canTrack)return <NativeReview key={relative} {...{theme,host,workspaceId,tab,bytes,html}} source={relative} selection={native} anchor={revision?.anchor} pending={revision?.pending} exit={()=>track(null)}
     open={path=>{api.open(documentTarget(path),{placement:{type:"focused"}});track(null);choose("")}}/>;
   if(review.panel)return review.panel;
   if ((edit || free || proposal) && bytes)
@@ -455,7 +461,7 @@ function Reader({
             <Text style={{ flex: 1, color: c.foregroundMuted, fontSize:uiSize(theme,12) }}>
               {notice || quote.length + tr(" 字符"," characters")}
             </Text>
-            {canTrack&&quote.length<=1500&&!/[\r\n]/.test(quote)&&action(tr("修订选文","Revise selection"),()=>track(quote))}
+            {canTrack&&!!selected&&selected.length<=1500&&!/[\r\n]/.test(selected)&&action(tr("修订选文","Revise selection"),()=>track(selected))}
             {chats.length>1&&<View style={{width:"100%",gap:4}}>
               <Text style={{color:c.foreground,fontSize:uiSize(theme,14)}}>{tr("选择对话","Choose chat")}</Text>
               <ScrollView style={{maxHeight:120}}>{chats.map(t=><Pressable accessibilityRole="button" key={t.tabId} accessibilityState={{selected:t.id===agentId}} onPress={()=>to(t.id)} style={{minHeight:44,justifyContent:"center"}}>

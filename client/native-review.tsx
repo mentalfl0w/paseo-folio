@@ -2,21 +2,22 @@ import React,{useEffect,useRef,useState} from "react";
 import {View,Text,Pressable,ScrollView} from "react-native";
 import {useRpc,type PluginFilePanelProps} from "@getpaseo/plugin/client";
 import {HtmlFrame,TextInput,type HtmlFrameHandle} from "@getpaseo/plugin/client/ui";
-import {nativeList,nativeSave,wordCopyRpc,wordEdit,type NativeEntry} from "../shared/word-review";
+import {nativeList,nativeSave,wordCopyRpc,wordEdit,type WordAnchor,type NativeEntry} from "../shared/word-review";
 import {tr} from "./lang";
 import {palette,uiSize,leading} from "./visual";
 import {Rewrite} from "./rewrite";
 
 type Props=Pick<PluginFilePanelProps,"theme"|"host"|"workspaceId"|"tab">&{
- source:string;bytes:Uint8Array;html:string;selection:string;exit:()=>void;open:(name:string)=>void;
+ anchor?:WordAnchor;pending?:boolean;source:string;bytes:Uint8Array;html:string;selection:string;exit:()=>void;open:(name:string)=>void;
 };
-export function NativeReview({source,bytes,selection,html,theme,host,workspaceId:workspace,exit,open,tab}:Props){
+export function NativeReview({anchor,pending,source,bytes,selection,html,theme,host,workspaceId:workspace,exit,open,tab}:Props){
  const c=theme.colors,v=palette(c),frame=useRef<HtmlFrameHandle>(null);
  const list=useRpc(nativeList),resolve=useRpc(nativeSave),copy=useRpc(wordCopyRpc);
  const [sha256,hash]=useState(""),[rows,setRows]=useState<NativeEntry[]>(),[index,go]=useState(0);
  const [choices,set]=useState<(boolean|null)[]>([]),[replacement,edit]=useState(""),[ai,ask]=useState(false);
  const [name,rename]=useState(source.split("/").pop()!.replace(/\.docx$/i,selection?tr("-修订稿.docx","-tracked.docx"):tr("-审定稿.docx","-reviewed.docx")));
  const [error,fail]=useState(""),[busy,wait]=useState(false),[small,resize]=useState(false),[saved,done]=useState(""),[leaving,confirm]=useState(false);
+ const [base,acceptBase]=useState(false);
  const current=rows?.[index],decided=choices.filter(d=>d!==null).length;
  const dirty=!saved&&!!(replacement||decided);
  useEffect(()=>{tab.setModified(dirty);return ()=>tab.setModified(false)},[dirty,tab]);
@@ -31,7 +32,7 @@ export function NativeReview({source,bytes,selection,html,theme,host,workspaceId
    return ()=>{live=false};
  },[source,bytes,workspace,selection]);
  function focus(){
-   frame.current?.postMessage({kind:"folio-native",index,choices,rows,selection,dark:!v.light,size:theme.fontSize?.content});
+   frame.current?.postMessage({kind:"folio-native",index,choices,rows,selection,anchor,dark:!v.light,size:theme.fontSize?.content});
  }
  useEffect(focus,[index,choices,rows,theme.fontSize?.content,v.light]);
  function decide(value:boolean|null){
@@ -46,9 +47,9 @@ export function NativeReview({source,bytes,selection,html,theme,host,workspaceId
    wait(true);fail("");
    try{
      const input={source,sha256,name:name.trim(),workspace};
-     const result=selection?await copy({...input,track:true,edits:[{before:selection,after:replacement}]}):await resolve({...input,choices});
+     const result=selection?await copy({...input,track:true,anchor,base,edits:[{before:selection,after:replacement}]}):await resolve({...input,choices});
      done(result.path);
-   }catch{fail(tr("未保存。请核对文件名、原件版本和选文是否唯一。复杂域或已有修订中的文字不能直接改写。","Could not save. Check the filename, original version and unique selection. Fields and existing revisions cannot be rewritten."))}
+   }catch{fail(tr("未保存。请核对文件名、原件版本和选文是否唯一。如覆盖已有插入，请先确认采用原修订。复杂域请在 Word 处理。","Could not save. Check the filename, original version and unique selection. Confirm overlapping insertions or review complex fields in Word."))}
    finally{wait(false)}
  }
  const normal={fontSize:uiSize(theme,14),lineHeight:leading(theme,22),color:v.ink};
@@ -85,8 +86,12 @@ export function NativeReview({source,bytes,selection,html,theme,host,workspaceId
    <ScrollView style={{flexGrow:0,...small?{maxHeight:"44%",borderTopWidth:1}:{width:352,borderLeftWidth:1},borderColor:v.line}} contentContainerStyle={{padding:18,gap:14}}>
     {saved?<><Text style={normal}>{tr("副本已保存，原件保留。","Copy saved. Original kept.")}</Text>{button(tr("打开副本","Open copy"),()=>open(saved),true)}</>:<>
      {selection?<><Text style={muted}>{tr("原文","Original")}</Text><Text selectable style={normal}>{selection}</Text>
-      <TextInput accessibilityLabel={tr("修改后","Replacement")} value={replacement} onChangeText={edit} placeholder={tr("输入替换文字","Enter replacement text")} placeholderTextColor={v.muted} multiline maxLength={1500} style={{...normal,minHeight:90,padding:10,borderColor:v.line,borderWidth:1,borderRadius:8}}/>
-      {ai?<Rewrite theme={theme} host={host.id} original={selection} suggestion={replacement||selection} apply={text=>{edit(text);ask(false)}} cancel={()=>ask(false)}/>:selection.length<=900&&button(tr("让 AI 重写","Rewrite with AI"),()=>ask(true))}
+      {anchor?.cell!==undefined&&<Text style={muted}>{tr("表格单元格","Table cell")}</Text>}
+      {pending&&<Pressable accessibilityRole="checkbox" accessibilityState={{checked:base}} disabled={busy} onPress={()=>{fail("");acceptBase(!base)}} style={{minHeight:44,justifyContent:"center"}}>
+       <Text style={normal}>{base?"☑ ":"☐ "}{tr("若改动覆盖已有插入，先在副本中接受该处修订","Accept overlapping insertions in the copy before revising them")}</Text>
+      </Pressable>}
+      <TextInput accessibilityLabel={tr("修改后","Replacement")} value={replacement} onChangeText={text=>{fail("");acceptBase(false);edit(text)}} placeholder={tr("输入替换文字","Enter replacement text")} placeholderTextColor={v.muted} multiline maxLength={1500} style={{...normal,minHeight:90,padding:10,borderColor:v.line,borderWidth:1,borderRadius:8}}/>
+      {ai?<Rewrite theme={theme} host={host.id} original={selection} suggestion={replacement||selection} apply={text=>{edit(text);fail("");acceptBase(false);ask(false)}} cancel={()=>ask(false)}/>:selection.length<=900&&button(tr("让 AI 重写","Rewrite with AI"),()=>ask(true))}
       <Text style={muted}>{tr("新文字将以 Folio 为作者写入 Word 修订记录。","New revisions will be attributed to Folio.")}</Text>
      </>:current?<><Text style={{...normal,fontWeight:"600"}}>{current.author||tr("未知作者","Unknown author")}</Text>
       <Text style={muted}>{current.date&&Number.isFinite(Date.parse(current.date))?new Date(current.date).toLocaleString(tr("zh-CN","en-US")):current.date}</Text>
