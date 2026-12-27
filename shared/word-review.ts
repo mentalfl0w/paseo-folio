@@ -16,4 +16,4 @@ const base=z.object({workspace:z.string().min(1).max(256),source:doc,sha256:z.st
 export const nativeList=defineRpc({name:"folio.word.history",input:base,output:z.array(nativeEntry)});
 export const nativeSave=defineRpc({name:"folio.word.resolve",input:base.extend({
  name:doc.refine(v=>!v.includes("/")&&v.length<=120),choices:z.array(z.boolean().nullable()).min(1).max(1000)
-}).refine(v=>v.source!==v.name),output:z.object({path:z.string(),collected:z.boolean()})});
+}).refine(v=>v.source!==v.name),output:z.object({path:z.string(),sha256:z.string(),collected:z.boolean()})});

@@ -113,7 +113,7 @@ export function registerMerge(server:PluginServerContext){
    const record=await mergeVersions(w.workspaceDirectory,input,w.metadata);
    try{
      await ref.setMetadata({[manualCopyKey(record.path)]:manualCopy.parse(record)} as Parameters<typeof ref.setMetadata>[0]);
-     return {path:record.path,collected:true};
-   }catch{return {path:record.path,collected:false}}
+     return {path:record.path,sha256:record.sha256,collected:true};
+   }catch{return {path:record.path,sha256:record.sha256,collected:false}}
  });
 }

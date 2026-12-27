@@ -17,7 +17,7 @@ export const mergeInput=z.object({
 export type MergeInput=z.infer<typeof mergeInput>;
 export const previewRpc=defineRpc({name:"folio.review.preview",input:mergeInput,output:z.object({data:z.string().max(7000000)})});
 export const mergeRpc=defineRpc({name:"folio.version.merge",input:mergeInput,output:z.object({
- path:z.string(),collected:z.boolean()
+ path:z.string(),sha256:z.string(),collected:z.boolean()
 })});
 export function mergeLimit(path:string){return path.endsWith(".docx")?60:12}
 export function supported(path:string,{before,after}:Change){
