@@ -20,13 +20,22 @@ function Session({folder,host,navigation,theme,id}:Props&{id:string}){
  const agent=useAgent(id),layout=useWorkspaceLayout(folder);
  useWorkspaceLayout(folder,s=>s.tabs);
  const tab=chatTabs(layout.get(),true).find(t=>t.id===id);
- if(tab&&(!agent||agent.status==="closed"))return <Pressable accessibilityRole="button" onPress={()=>{layout.focus(tab.tabId);navigation?.openWorkspace({workspaceId:folder,serverId:host.id})}} style={{minHeight:44,justifyContent:"center"}}>
-  <Text numberOfLines={1} style={{fontSize:uiSize(theme,15),color:palette(theme.colors).emphasis}}>{tr("恢复对话","Restore chat")}　{tab.title}</Text>
+ const restore=!agent||agent.status==="closed";
+ if(restore&&!tab)return null;
+ if(agent&&(agent.workspaceId!==folder||agent.hostId!==host.id))return null;
+ const title=(restore?tab?.title:agent?.title)||tr("未命名对话","Untitled chat");
+ const open=()=>{
+  if(restore&&tab){
+   layout.focus(tab.tabId);
+   navigation?.openWorkspace({workspaceId:folder,serverId:host.id});
+  }else navigation?.openAgent({agentId:id,serverId:host.id});
+ };
+ return <Pressable accessibilityRole="button" accessibilityLabel={(restore?tr("恢复对话","Restore chat"):tr("返回对话","Open chat"))+" "+title}
+   onPress={open} style={({pressed})=>({...row,minHeight:44,paddingVertical:8,borderRadius:8,backgroundColor:pressed?theme.colors.surface2:"transparent"})}>
+  <Icon name="MessageSquare" size={17} color={theme.colors.foregroundMuted}/>
+  <Text numberOfLines={2} style={{flex:1,lineHeight:leading(theme,22),fontSize:uiSize(theme,15),color:theme.colors.foreground}}>{title}</Text>
+  <Icon name={restore?"History":"ChevronRight"} size={16} color={theme.colors.foregroundMuted}/>
  </Pressable>;
- if(!agent||agent.workspaceId!==folder||agent.hostId!==host.id||agent.status==="closed")return null;
- return <Pressable accessibilityRole="button" onPress={()=>navigation?.openAgent({agentId:id,serverId:host.id})} style={{minHeight:44,justifyContent:"center"}}>
-  <Text numberOfLines={1} style={{fontSize:uiSize(theme,15),color:palette(theme.colors).emphasis}}>{tr("返回对话","Open chat")}　{agent.title||id}</Text>
- </Pressable>
 }
 export function Planner(props:Props){
  const w=useWorkspace(props.folder);
@@ -53,7 +62,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
  const muted={...normal,fontSize:uiSize(theme,14),color:v.muted};
  const box={...normal,borderRadius:12,borderWidth:1,borderColor:v.line,backgroundColor:v.canvas,minHeight:46,padding:11};
  const action=(title:string,fn:()=>void,primary=false,label=title,disabled=false)=><Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={disabled||busy} onPress={fn}
- style={({pressed})=>({borderRadius:8,backgroundColor:primary?v.accent:pressed?v.tint:c.surface1,minHeight:38,minWidth:38,alignItems:"center",justifyContent:"center",paddingHorizontal:14,paddingVertical:8,opacity:disabled||busy?.55:1,maxWidth:"100%"})}>
+ style={({pressed})=>({borderRadius:8,backgroundColor:primary?v.accent:pressed?v.tint:c.surface1,minHeight:42,minWidth:42,alignItems:"center",justifyContent:"center",paddingHorizontal:14,paddingVertical:8,opacity:disabled||busy?.55:1,maxWidth:"100%"})}>
  <Text style={{...normal,color:primary?v.onAccent:v.emphasis,fontWeight:"500"}}>{title}</Text></Pressable>;
  const status=(s:Plan["state"])=>s==="done"?tr("已完成","Done"):s==="on_hold"?tr("已暂停","Paused"):tr("进行中","In progress");
  const progress=(r:Plan)=>r.steps.filter(s=>s.done).length+" / "+r.steps.length;
@@ -123,15 +132,20 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
  const remaining=p?.steps.filter(s=>!s.done).length;
  const done=!!p&&(p.state==="done"||p.steps.length>0&&!remaining);
  const dirty=!!p&&recovery?.id===p.id;
- return <View style={{gap:8,marginTop:12,paddingTop:12,borderTopWidth:1,borderColor:v.line}}>
+ const home=props.term===undefined;
+ return <View style={{gap:14,marginTop:home&&!p?22:0,paddingTop:home&&!p?20:0,borderTopWidth:home&&!p?1:0,borderColor:v.line}}>
+  {p?<Pressable accessibilityRole="button" onPress={close} style={{...row,minHeight:44,alignSelf:"flex-start"}}>
+    <Icon name={home?"House":"ListChecks"} color={v.muted} size={17}/>
+    <Text style={muted}>{home?tr("返回首页","Back to home"):tr("任务列表","Task list")}</Text>
+  </Pressable>:(
   <View style={{...row,justifyContent:"space-between"}}>
-   <Text style={{...normal,fontSize:uiSize(theme,19),fontWeight:"600"}}>{p?tr("任务详情","Task details"):tr("我的任务","My tasks")}</Text>
+   <Text accessibilityRole="header" style={{...normal,fontSize:uiSize(theme,home?19:22),lineHeight:leading(theme,30),fontWeight:"600"}}>{tr("我的任务","My tasks")}</Text>
    <View style={row}>
-    {!p&&!props.term&&rows.length>visible.length&&action(tr("查看全部","View all"),()=>expand(true))}
-    {!p&&!props.term&&all&&action(tr("收起","Show less"),()=>expand(false))}
-    {p?action(tr("返回任务","Back to tasks"),close):!recovery&&action(tr("＋ 新建任务","＋ New task"),()=>enter(emptyPlan()))}
+    {!props.term&&rows.length>visible.length&&action(tr("查看全部","View all"),()=>expand(true))}
+    {!props.term&&all&&action(tr("收起","Show less"),()=>expand(false))}
+    {!recovery&&action(tr("＋ 新建任务","＋ New task"),()=>enter(emptyPlan()))}
    </View>
-  </View>
+  </View>)}
   {!!msg&&<Text accessibilityLiveRegion="polite" style={normal}>{msg}</Text>}
   {!p&&recovery&&<View style={row}>
    {action(tr("恢复草稿","Restore draft"),()=>enter(recovery),true)}
@@ -149,10 +163,10 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
     <Text style={muted}>{status(r.state)} {r.steps.length?progress(r):""}</Text>
     <Icon name="ChevronRight" size={18} color={v.emphasis}/>
   </Pressable>)}
-  {p&&<View style={{...v.panel,gap:16,padding:18}}>
-   {!editing&&!draft?<View style={{gap:18}}>
+  {p&&<View style={{gap:18,paddingBottom:24}}>
+   {!editing&&!draft?<View style={{gap:22}}>
     <View style={{...row,justifyContent:"space-between"}}>
-     <Text style={{...normal,flexGrow:1,flexShrink:1,fontWeight:"600",fontSize:uiSize(theme,20),lineHeight:leading(theme,28)}}>{p.title}</Text>
+     <Text accessibilityRole="header" style={{...normal,flexGrow:1,flexShrink:1,fontWeight:"600",fontSize:uiSize(theme,24),lineHeight:leading(theme,32)}}>{p.title}</Text>
      {action(tr("编辑任务","Edit task"),()=>configure(true))}
     </View>
     <View style={row}>
@@ -161,7 +175,8 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
      {!done&&action(tr("继续到新对话","Continue in new chat"),()=>void perform(()=>prepare(p)),!dirty)}
      {p.state!=="done"&&!remaining&&action(tr("完成任务","Mark done"),()=>void perform(async()=>{await save({...p,state:"done"})}))}
     </View>
-    {!!p.steps.length&&<View style={{gap:4}}>
+    {!!p.steps.length&&<View style={{gap:6}}>
+     <View style={{height:4,borderRadius:4,backgroundColor:v.line,marginBottom:14}}><View style={{height:4,borderRadius:4,backgroundColor:v.accent,width:((p.steps.length-(remaining??0))*100/p.steps.length+"%") as `${number}%`}}/></View>
      <Text style={{...muted,marginBottom:6}}>{tr("任务步骤","Steps")}</Text>
      {p.steps.map((s,i)=><Pressable key={i} accessibilityRole="checkbox" accessibilityState={{checked:s.done}} accessibilityLabel={s.title}
       disabled={busy} onPress={()=>edit({...p,state:"in_progress",steps:p.steps.map((r,n)=>i===n?{...r,done:!r.done}:r)})}
@@ -171,14 +186,14 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
       {i===nextStep&&<Text style={muted}>{tr("下一步","Next")}</Text>}
      </Pressable>)}
     </View>}
-    {!!p.note&&<Text selectable style={normal}>{p.note}</Text>}
-    {!!p.materials.length&&<View style={{gap:6}}>
+    {!!p.note&&<View style={{gap:7}}><Text style={muted}>{tr("进度备注","Progress notes")}</Text><Text selectable style={normal}>{p.note}</Text></View>}
+    {!!p.materials.length&&<View style={{gap:6,paddingTop:20,borderTopWidth:1,borderColor:v.line}}>
      <Text style={muted}>{tr("任务材料","Materials")}</Text>
      {p.materials.map(m=><Pressable key={m.path} accessibilityRole="button" accessibilityLabel={tr("打开 ","Open ")+m.path} onPress={()=>void perform(()=>open(m))} style={{...row,minHeight:42}}>
       <Icon name="FileText" size={17} color={v.emphasis}/><Text style={{...normal,flex:1}}>{m.path}</Text><Icon name="ChevronRight" size={16} color={v.muted}/>
      </Pressable>)}
     </View>}
-    {p.agents.map(id=><Session key={id} id={id} {...props}/>)}
+    {!!p.agents.length&&<View style={{gap:4}}><Text style={muted}>{tr("关联对话","Linked chats")}</Text>{p.agents.map(id=><Session key={id} id={id} {...props}/>)}</View>}
     {!!related.size&&!dirty&&<Deliveries {...{folder,theme,host,navigation,related}} term=""/>}
    </View>:<>
    <TextInput style={box} accessibilityLabel={tr("任务名称","Task name")} placeholder={tr("任务名称","Task name")} placeholderTextColor={c.foregroundMuted} value={p.title} editable={!busy&&!draft} maxLength={120} onChangeText={title=>edit({...p,title})}/>
@@ -235,7 +250,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
     {draft.refs.some(x=>x.excerpt)&&action(excerpt?tr("收起原文","Collapse excerpts"):tr("展开摘录","Show full excerpts"),()=>showExcerpt(!excerpt))}
     {action(tr("返回修改","Edit task"),()=>stage(undefined))}
     <LaunchTask {...props} compact spaces={w?[w.ref]:[]} lockedWorkspace={{id:folder,directory}} initialRefs={draft.refs}
-      planDraft={{text:draft.text,materials:p.materials,created:async id=>{
+      planDraft={{title:p.title,step:p.steps.find(s=>!s.done)?.title,text:draft.text,materials:p.materials,created:async id=>{
         const next={...p,agents:[id,...p.agents.filter(a=>a!==id)].slice(0,12)};
         try{if(!await save(next))edit(next)}catch{edit(next)}
       }}}/>

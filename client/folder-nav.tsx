@@ -8,7 +8,7 @@ import React,{useState,useEffect,useSyncExternalStore} from "react";
 import {View,Text,Pressable,ScrollView,TextInput} from "react-native";
 import {chatTabs} from "./passage";
 import {useWorkspaceLayout,useAgents,useAgent,useWorkspace,useWorkspaces,type WorkspaceRef,type AgentRef,type PluginSidebarItemProps,type PluginSidebarViewProps} from "@getpaseo/plugin/client";
-import {Icon,SidebarRow} from "@getpaseo/plugin/client/ui";
+import {Icon,SidebarRow,Modal} from "@getpaseo/plugin/client/ui";
 import {forget} from "./browse-state";
 import {palette} from "./visual";
 import {folioIcon} from "./brand";
@@ -82,20 +82,40 @@ export function Commands({theme,host,openScreen,currentScreen}:PluginSidebarItem
  </View>
 }
 type ViewProps=PluginSidebarViewProps;
+function ChatRow({view,title,restore=false,selected=false,status="",open}:{view:ViewProps;title:string;restore?:boolean;selected?:boolean;status?:string;open:()=>void}){
+ const [full,show]=useState(false);
+ const c=view.theme.colors,base=view.theme.fontSize?.base??14;
+ const name=title.trim()||tr("新对话","New chat");
+ const verb=restore?tr("恢复对话","Restore chat"):tr("继续对话","Resume chat");
+ return <>
+  <Pressable accessibilityRole="button" accessibilityState={{selected}} accessibilityLabel={verb+" "+name}
+    accessibilityHint={tr("长按查看完整标题","Long press for the full title")} onPress={open} onLongPress={()=>show(true)}
+    ref={node=>{if(node&&"setAttribute" in node&&typeof node.setAttribute==="function")node.setAttribute("title",name)}}
+    style={({pressed})=>({flexDirection:"row",alignItems:"center",backgroundColor:selected||pressed?c.surface2:"transparent",
+     borderRadius:8,minHeight:view.layout.compact?48:44,paddingVertical:10,paddingHorizontal:10,gap:8})}>
+   <View style={{flex:1,minWidth:0,gap:4}}>
+    <Text numberOfLines={selected||base>=18?3:2} style={{fontSize:base,lineHeight:Math.ceil(base*1.48),color:c.foreground,fontWeight:selected?"500":"400"}}>{name}</Text>
+    {!!status&&<Text style={{fontSize:uiSize(view.theme,13),color:c.foregroundMuted}}>{status}</Text>}
+   </View>
+   {restore&&<Icon name="History" color={c.foregroundMuted} size={15}/>}
+  </Pressable>
+  {full&&<Modal title={tr("对话标题","Chat title")} open onOpenChange={show}><Modal.Content>
+   <Text selectable style={{fontSize:base,lineHeight:Math.ceil(base*1.55),color:c.foreground}}>{name}</Text>
+   <Pressable accessibilityRole="button" onPress={()=>{show(false);open()}} style={{minHeight:44,alignItems:"center",justifyContent:"center",backgroundColor:c.surface2,borderRadius:8}}>
+    <Text style={{fontSize:base,color:c.foreground}}>{verb}</Text>
+   </Pressable>
+  </Modal.Content></Modal>}
+ </>;
+}
 function Thread({view,agent}:{view:ViewProps;agent:AgentRef}){
- const a=useAgent(agent),c=view.theme.colors,v=palette(c);
+ const a=useAgent(agent);
  const currentId=useSyncExternalStore(subscribe,()=>current.get(agent.hostId));
  const screen=useSyncExternalStore(subscribe,()=>page.get(agent.hostId));
  if(!a)return null;
  const on=!screen&&view.active.agent?.key===agent.key&&a.workspace.id===currentId;
  const status=a.attentionReason==="permission"?tr("待确认","Needs approval"):a.status==="running"?tr("处理中","Working"):a.status==="error"?tr("未完成","Incomplete"):"";
- return <Pressable accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={tr("继续对话 ","Resume chat ")+(a.title||tr("新对话","New chat"))} onPress={()=>{remember(a.workspace);view.navigation.openAgent(agent);if(view.layout.compact)view.dismiss()}}
- style={({pressed})=>({flexDirection:"row",alignItems:"center",backgroundColor:on||pressed?c.surface2:"transparent",borderRadius:7,minHeight:view.layout.compact?46:38,paddingVertical:8,paddingHorizontal:10,gap:8})}>
-  <Text numberOfLines={1} style={{flex:1,fontSize:view.theme.fontSize?.base??14,color:c.foreground}}>{a.title||tr("新对话","New chat")}</Text>
-  {!!(status||a.lastActivityAt)&&<Text style={{fontSize:view.theme.fontSize?.sm??12,color:status?v.emphasis:c.foregroundMuted}}>
-   {status||new Date(a.lastActivityAt!).toLocaleDateString(tr("zh-CN","en-US"),{month:"numeric",day:"numeric"})}
-  </Text>}
- </Pressable>;
+ return <ChatRow view={view} title={a.title||""} selected={on} status={status}
+   open={()=>{remember(a.workspace);view.navigation.openAgent(agent);if(view.layout.compact)view.dismiss()}}/>;
 }
 function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:WorkspaceRef;term:string;first:boolean}){
  const chosen=useSyncExternalStore(subscribe,()=>current.get(refValue.hostId));
@@ -148,11 +168,8 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
    </Pressable>)}
    {rows.slice(0,more?rows.length:6).map(a=><Thread key={a.key} view={view} agent={a}/>)}
    {restored.slice(0,more?restored.length:Math.max(0,6-rows.length)).map(t=>
-    <Pressable key={t.tabId} accessibilityRole="button" accessibilityLabel={tr("恢复对话 ","Restore chat ")+t.title} style={{minHeight:42,padding:10,flexDirection:"row",alignItems:"center",gap:8}}
-     onPress={()=>{remember(refValue);layout.focus(t.tabId);view.navigation.openWorkspace(refValue);if(view.layout.compact)view.dismiss()}}>
-     <Text numberOfLines={1} style={{flex:1,color:c.foreground,fontSize:view.theme.fontSize?.base??14}}>{t.title||tr("新对话","New chat")}</Text>
-     <Icon name="History" color={c.foregroundMuted} size={14}/>
-    </Pressable>)}
+    <ChatRow key={t.tabId} view={view} title={t.title??""} restore
+     open={()=>{remember(refValue);layout.focus(t.tabId);view.navigation.openWorkspace(refValue);if(view.layout.compact)view.dismiss()}}/>)}
    {!term&&!total&&<Pressable accessibilityRole="button" style={{minHeight:42,justifyContent:"center",padding:9}} onPress={()=>{remember(refValue);view.navigation.openWorkspace(refValue);if(view.layout.compact)view.dismiss()}}>
     <Text style={{color:c.foregroundMuted,fontSize:uiSize(view.theme,13)}}>{tr("打开工作区","Open workspace")} →</Text>
    </Pressable>}

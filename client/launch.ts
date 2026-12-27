@@ -2,6 +2,13 @@ import {place} from "./lang";
 import {tr} from "./lang";
 import type { Hit } from "../shared/search";
 import { officePath } from "../shared/reply-files";
+/** Keep notes and file instructions in the prompt, out of the conversation list. */
+export function conversationTitle(text:string,task?:{title:string;step?:string}){
+  const title=task?[task.title,task.step].filter(Boolean).join(" · "):text.trim().split(/\r?\n/,1)[0];
+  const clean=title.trim().replace(/\s+/g," ");
+  // Preserve the existing 60 UTF-16 unit limit without splitting emoji.
+  return clean.slice(0,60).replace(/[\uD800-\uDBFF]$/,"").trimEnd();
+}
 /** Paths from explicitly selected current results, not excerpts or chat history. */
 export function handoffRefs(paths: readonly string[]): Hit[] {
   if (!paths.length || paths.length > 8 || new Set(paths).size !== paths.length ||

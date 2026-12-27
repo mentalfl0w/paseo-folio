@@ -26,3 +26,9 @@ console.log("handoff paths and explicit scope passed");
 
 assert.equal(taskPrompt("核对",[{path:"a/b.csv",location:"文件名",excerpt:"b.csv"}]).split("b.csv").length,2);
 assert.match(taskPrompt("核对",[file]),/第 1 段.*资料内容/);
+
+const {conversationTitle}=m.exports;
+assert.equal(conversationTitle("  Report    outline\r\nNotes"),"Report outline");
+assert.equal(conversationTitle("任务备注",{title:"交付计划",step:"核对时间"}),"交付计划 · 核对时间");
+assert.equal(conversationTitle("Prompt",{title:"Schedule"}),"Schedule");
+assert.equal(conversationTitle("a".repeat(59)+"📄"),"a".repeat(59));

@@ -198,6 +198,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
   const writing=sidebar&&filter===4;
   const [recent,setRecent]=useState(8);
   const [detail,setDetail]=useState(false);
+  const taskPage=sidebar&&filter===10;
   const inFiles=!!scoped&&[9,5,7,1].includes(filter);
   const sections = [
     { title: tr("首页","Home"), icon: "House" as const, pages: [4, 8, 2], labels: [tr("最近对话","Recent chats"), tr("最近文件","Recent files"), tr("已打开对话","Open chats")] },
@@ -238,7 +239,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
   return (
     <View testID={writing ? "folio-writing-root" : "folio-section-root"} style={{ flex: 1, backgroundColor: v.canvas }} onLayout={(e) => size(e.nativeEvent.layout.width)}>
       {sidebar&&!writing&&<SectionChrome/>}
-      {(!sidebar||!writing)&&<View style={{
+      {!writing&&!taskPage&&<View style={{
         backgroundColor: c.surface0, borderBottomWidth: 1, borderColor: v.line,
         paddingHorizontal: small ? 36 : 44, paddingVertical: 7,
         flexDirection: small ? "column" : "row", alignItems: small ? "stretch" : "center",
@@ -261,12 +262,12 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
         </View>
       </View>}
       <ScrollView style={{flex:1}} contentContainerStyle={{
-        alignItems: "center", flexGrow:1, justifyContent:"flex-start", paddingHorizontal: small ? 14 : 30, paddingTop: writing?(width<600?52:32):18, paddingBottom: 44,
+        alignItems: "center", flexGrow:1, justifyContent:"flex-start", paddingHorizontal: small ? 14 : 30, paddingTop: writing||taskPage?(width<600?48:28):22, paddingBottom: 44,
       }}>
       {spaces.map((s) => (
         <Observe key={s.key} id={s.id} nav={navigation} report={report} />
       ))}
-      <View style={{width:"100%", maxWidth:writing?792:current.pages.includes(4)?820:880, paddingBottom:writing&&!small?80:0}}>
+      <View style={{width:"100%", maxWidth:writing?792:taskPage?860:current.pages.includes(4)?820:920, paddingBottom:writing&&!small?80:0}}>
         {scoped&&!writing&&!inFiles&&filter!==10&&<View style={{flexDirection:"row",alignItems:"center",gap:8,marginBottom:15}}>
           <Icon name="FolderOpen" size={17} color={v.emphasis}/>
           <Text style={{flexShrink:1,fontSize:uiSize(theme,14),color:v.emphasis,fontWeight:"500"}} numberOfLines={1} ellipsizeMode="middle">{folder?.title||folder?.name||tr("文件夹不可用","Folder unavailable")}</Text>
@@ -303,8 +304,13 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
           display:filter===10&&detail?"none":"flex",flexDirection:small?"column":"row", alignItems:small?"stretch":"center", gap:10,
           justifyContent:"space-between", marginBottom:14,
         }}>
-          <View style={{flexDirection:"row", gap:4, alignItems:"center", flexWrap:"wrap"}}>
-            {sidebar&&filter===10 ? null : current.pages.length > 1 ? current.pages.map((id,i) => (
+          <View style={{flexDirection:"row",flexShrink:1, gap:4, alignItems:"center", flexWrap:"wrap"}}>
+            {taskPage ? <View style={{flexDirection:"row",alignItems:"center",gap:10,flexShrink:1}}>
+              <Pressable accessibilityRole="button" onPress={()=>change(4)} style={{minHeight:44,flexDirection:"row",alignItems:"center",gap:7}}>
+               <Icon name="House" size={16} color={v.muted}/><Text style={muted}>{tr("首页","Home")}</Text>
+              </Pressable>
+              {!!folder&&<><Icon name="ChevronRight" size={14} color={v.muted}/><Text numberOfLines={1} style={{...muted,flexShrink:1}}>{folder.title||folder.name}</Text></>}
+            </View> : current.pages.length > 1 ? current.pages.map((id,i) => (
               <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:filter===id}} onPress={()=>change(id)}
                 style={{minHeight:44,justifyContent:"center",paddingVertical:10,paddingHorizontal:small?7:11,borderBottomWidth:2,borderColor:filter===id?v.emphasis:"transparent"}}>
                 <Text style={{fontSize:uiSize(theme,14),fontWeight:filter===id?"600":"400",color:filter===id?v.emphasis:c.foregroundMuted}}>{current.labels[i]}</Text>
@@ -312,7 +318,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
             )) : <Text style={{fontSize:uiSize(theme,22),fontWeight:"700",color:c.foreground}}>{tr("设置","Settings")}</Text>}
           </View>
           {filter!==7 && filter!==6 && <View style={{
-            width:small?"100%":204,flexDirection:"row",gap:8,paddingHorizontal:11,alignItems:"center",borderRadius:12,minHeight:44,borderWidth:1,borderColor:v.line,backgroundColor:c.surface0,
+            width:small?"100%":taskPage?248:204,flexDirection:"row",gap:8,paddingHorizontal:11,alignItems:"center",borderRadius:12,minHeight:44,borderWidth:1,borderColor:v.line,backgroundColor:c.surface0,
           }}>
             <Icon name="Search" size={15} color={c.foregroundMuted}/>
             <TextInput value={q} onChangeText={set} accessibilityLabel={tr("搜索","Search")}

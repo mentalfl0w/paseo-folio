@@ -28,7 +28,7 @@ import {
 } from "@getpaseo/plugin/client";
 import { available, models, type Provider } from "./readiness";
 import { searchRpc, type Hit, type Result } from "../shared/search";
-import { creationKey, taskPrompt } from "./launch";
+import { conversationTitle, creationKey, taskPrompt } from "./launch";
 type Props = Pick<PluginScreenProps, "host" | "theme" | "navigation"> & {
   spaces: readonly WorkspaceRef[];
   compact?: boolean;
@@ -36,7 +36,7 @@ type Props = Pick<PluginScreenProps, "host" | "theme" | "navigation"> & {
   focusId?:string;
   draftFolder?:string;
   initialRefs?: Hit[];
-  planDraft?:{text:string;materials:import("../shared/plan").Material[];created:(id:string)=>Promise<void>};
+  planDraft?:{title:string;step?:string;text:string;materials:import("../shared/plan").Material[];created:(id:string)=>Promise<void>};
   continuation?:{path:string;version:string;text:string};
   lockedWorkspace?: {id:string; directory:string};
 };
@@ -312,7 +312,7 @@ export function LaunchTask({
         prompt,
         ...(office ? { metadata: { "folio.office": true, "folio.route":route, "folio.guide":legacy?0:1 } } : {}),
         idempotencyKey: attempt.current.key,
-        title: text.trim().replace(/\s+/g, " ").slice(0, 60),
+        title: conversationTitle(text,planDraft),
       });
       started=true;markRecovered(false);
       sentDraft(draft,text);
