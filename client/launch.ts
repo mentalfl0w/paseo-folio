@@ -24,10 +24,11 @@ export function validateRefs(refs:readonly Hit[]) {
     paths.add(ref.path);
   }
 }
+export const validSkill=(skill:string)=>/^[\p{L}\p{N}_.:/-]{1,100}$/u.test(skill);
 export function taskPrompt(text: string, refs: readonly Hit[], skill = "",en=false) {
   if (!text.trim() || text.length > 12000)
     throw Error(tr("任务内容无效","Invalid task"));
-  if (skill && !/^[\w.:/-]{1,100}$/.test(skill)) throw Error(tr("技能名称无效","Invalid skill name"));
+  if (skill && !validSkill(skill)) throw Error(tr("技能名称无效","Invalid skill name"));
   validateRefs(refs);
   return (
     (skill

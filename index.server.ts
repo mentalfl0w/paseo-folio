@@ -1,3 +1,5 @@
+import {uploader} from "./server/upload";
+import {uploadRpc} from "./shared/upload";
 import {registerSections} from "./server/sections";
 import {registerReview} from "./server/review";
 import {excerptRpc,excerpt} from "./shared/excerpt";
@@ -45,6 +47,7 @@ export default function contribute(server: PluginServerContext) {
   registerRewrite(server);
   server.handle(runtimeRpc, async () => installed());
   const home=process.env.PASEO_HOME || join(homedir(), ".paseo");
+  server.handle(uploadRpc,uploader(home));
   const access = archive(home);
   registerReview(server,access);
   registerSections(server);

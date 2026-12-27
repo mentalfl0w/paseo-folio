@@ -32,3 +32,4 @@ assert.equal(conversationTitle("  Report    outline\r\nNotes"),"Report outline")
 assert.equal(conversationTitle("任务备注",{title:"交付计划",step:"核对时间"}),"交付计划 · 核对时间");
 assert.equal(conversationTitle("Prompt",{title:"Schedule"}),"Schedule");
 assert.equal(conversationTitle("a".repeat(59)+"📄"),"a".repeat(59));
+assert.match(taskPrompt("整理",[],"会议纪要"),/会议纪要/);

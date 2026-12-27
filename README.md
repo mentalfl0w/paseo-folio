@@ -42,6 +42,8 @@ Alternatively, extract the source ZIP, rename the folder containing `paseo-plugi
 
 In Office mode, choose a workspace, then use **Files** for documents and deliverables, **Chats** for conversations, or **Tasks** for ongoing work. In chat, **Office tools** opens files, deliverables or tasks in the same workspace. On desktop Web, **More tools** in the sidebar restores hidden Git shortcuts.
 
+On the Web home screen, use **+ → Upload files or images** for up to eight local files (25 MB each). Files stay on your device until you press **Send**. **Reference a file** shares a workspace path and any chosen excerpt. **Skills and commands** lists what the selected provider reports for this workspace. You can remove a selection before sending. Reloading clears local file selections.
+
 1. Choose a folder with a sample document. Use **Browse files** to start without a model. For chat, select a configured assistant and model. Connection tests send a real request and can incur charges.
 2. Open **Files → Library** to preview a file, or **Files → Search** to search inside documents. In the composer, select a filename to preview it or use × to remove it. Switching views in the same workspace retains attachments in memory. Recheck permissions before sending. In a supported reader, select a passage and quote it in chat. Review the excerpt before sending. Open the quote to return to the source when it can be located.
 3. For a task spanning conversations, create a task in **My tasks**. Add steps and materials. Preview what will be carried into a new chat before continuing.

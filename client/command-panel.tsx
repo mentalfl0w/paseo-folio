@@ -16,9 +16,9 @@ export function CommandPanel({pop,skills,back,dialog}:{dialog?:boolean;pop:Plugi
      composer.setPrompt(preview);pop.close();void composer.focus().catch(()=>{});return true;
    }}/>;
 }
-export function DraftPanel({theme,skills=false,back,dialog=true,agentId,provider,valid=true,draft,insert}:{
- theme:PluginComposerPillPopoverProps["theme"];skills?:boolean;back:()=>void;dialog?:boolean;agentId?:string;provider?:string|null;
- valid?:boolean;draft:string;insert:(next:string,original:string)=>boolean;
+export function DraftPanel({theme,skills=false,back,dialog=true,agentId,provider,cwd,model,valid=true,draft,insert}:{
+ theme:PluginComposerPillPopoverProps["theme"];skills?:boolean;back:()=>void;dialog?:boolean;agentId?:string;provider?:string|null;cwd?:string;model?:string;
+ valid?:boolean;draft:string;insert:(next:string,original:string,command?:string)=>boolean;
 }){
  const api=usePaseo();
  const [query,search]=useState(""),[arg,edit]=useState(""),[items,set]=useState<Entry[]>([]);
@@ -27,21 +27,24 @@ export function DraftPanel({theme,skills=false,back,dialog=true,agentId,provider
  const ui=theme.fontSize?.base??14,c=theme.colors,v=palette(c);
  useEffect(()=>{
   if(!skills)return;
-  if(!valid||!agentId){set([]);select(undefined);status(tr("请重新打开目标会话。","Reopen the target chat."));return}
-  let live=true;set([]);select(undefined);status(tr("正在读取本次会话…","Loading session…"));
+  if(!valid||(!agentId&&(!cwd||!provider||!model))){set([]);select(undefined);status(tr("请重新打开目标会话。","Reopen the target chat."));return}
+  let live=true;set([]);select(undefined);status(tr("正在读取技能与命令…","Loading skills and commands…"));
   const unavailable=()=>{if(live)status(tr("暂时无法获取命令。仍可使用办公模板。","Commands unavailable. Templates still work."))};
   const timer=setTimeout(()=>{unavailable();live=false},10000);
   void (async()=>{
-    const handle=api.agents.ref(agentId);
+    // 0.22 forwards options to listCommands. draftConfig is present in the
+    // daemon protocol but not yet in the plugin handle's narrower types.
+    const handle=api.agents.ref(agentId??"folio-draft-"+crypto.randomUUID());
     if(typeof handle.commands!=="function")return unavailable();
-    const r=await handle.commands();
+    const options={requestId:crypto.randomUUID(),draftConfig:{provider,cwd,model}};
+    const r=await handle.commands(agentId?undefined:options);
     if(!live)return;
     if(r.error)return unavailable();
     const list=choices(r.commands);
     set(list);status(list.length?"":tr("当前助手没有报告可用技能或命令。","No skills or commands reported by this agent."));
   })().catch(unavailable).finally(()=>clearTimeout(timer));
   return ()=>{live=false;clearTimeout(timer)};
- },[skills,valid,provider,rev,agentId,api]);
+ },[skills,valid,provider,rev,agentId,cwd,model,api]);
  const field={fontSize:ui,lineHeight:ui*1.5,color:v.ink,backgroundColor:v.canvas,borderRadius:10,padding:10,minHeight:46};
  function button(label:string,action:()=>void,sub="",primary=false,key=label){
   return <Pressable key={key} accessibilityRole="button" accessibilityLabel={label} onPress={action}
@@ -67,7 +70,7 @@ export function DraftPanel({theme,skills=false,back,dialog=true,agentId,provider
     return warn(tr("对话或草稿有变化，请重新打开工具。","The chat or draft changed. Reopen tools."));
    if(draft.trimStart().startsWith("/"))return warn(tr("草稿里已有命令，请先处理原命令。","Finish the existing command first."));
    if(!agentId&&preview.length>12000)return warn(tr("草稿超过 12000 字，请先精简。","Shorten your draft to 12,000 characters."));
-   try{if(!insert(preview,draft))warn(tr("请重新打开工具。","Please reopen tools."))}catch{warn(tr("未能写入草稿，请重新打开工具。","Could not insert text. Reopen tools."))}
+   try{if(!insert(preview,draft,skills?commandDraft(chosen.name,arg,"").trim():undefined))warn(tr("请重新打开工具。","Please reopen tools."))}catch{warn(tr("未能写入草稿，请重新打开工具。","Could not insert text. Reopen tools."))}
  };
  return <View style={{width:dialog?"100%":326,maxWidth:"100%",padding:dialog?0:10,gap:dialog?12:5}}>
    {(!dialog||chosen)&&button(chosen?tr("返回列表","Back to list"):tr("返回工具","Back to tools"),()=>{if(!chosen)return back();select(undefined);edit("");warn("")})}

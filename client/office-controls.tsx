@@ -1,5 +1,4 @@
-import {receiveChat,fileItem} from "./chat-handoff";
-import {chatRoot} from "./chat-root";
+import {fileItem} from "./file-item";
 import {attachMenu,shortcuts,type Shortcut} from "./attachment-menu";
 import {workspaceLabel} from "./folder-order";
 import {sourceId} from "../shared/excerpt";
@@ -244,18 +243,6 @@ export function OfficeInput(props:PluginComposerPillItemProps){
     if(!cleanup)integrate(false);
     return cleanup;
   },[scope,web,active,props.layout.compact,props.theme.colors,props.theme.fontSize?.base]);
-  useEffect(()=>{
-    if(!web||!active||!agent||composers.length!==1)return;
-    const result=receiveChat(scope,agent.cwd,composers[0],location.origin+location.pathname);
-    if(!result)return;
-    if(result==="failed"||result==="occupied"){
-      warn(tr("未能转入草稿，首页仍保留原内容。","Draft kept on Home. Unable to transfer it."));return;
-    }
-    if(result==="skills"){open("skills");return}
-    const root=chatRoot(anchor.current as unknown as HTMLElement);
-    const plus=root?.querySelector<HTMLElement>('[data-testid="message-input-attach-button"]');
-    if(plus?.clientHeight&&plus.getAttribute("aria-expanded")==="false")plus.click();
-  },[web,active,scope,agent,composers]);
   const close=()=>open(undefined);
   return <View ref={anchor} collapsable={false} testID={large?"folio-composer-large":"folio-composer"} style={{flexDirection:"row",alignItems:"center",gap:6}}>
     {!!warning&&<Text accessibilityLiveRegion="polite" style={{fontSize:uiSize(props.theme,14),color:props.theme.colors.foreground}}>{warning}</Text>}

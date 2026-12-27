@@ -37,8 +37,9 @@ export function enhanceInput(anchor:HTMLElement,colors?:PluginHostProps["theme"]
       const pill='[data-testid="composer-plugin-resource-attachment-pill"]';
       const labels='button:is([aria-label*="摘录"],[aria-label*="Excerpt"],[aria-label*="文件路径"],[aria-label*="File path"])';
       const resource=pill+':has(svg.lucide-quote):has('+labels+')';
-      const withQuote=':has('+pill+' svg.lucide-quote):has('+pill+' '+labels+')';
-      const quote='[data-folio-input] '+resource;
+      const file='[data-testid="composer-file-attachment-pill"]';
+      const withQuote=':is(:has('+file+'),:has('+pill+' svg.lucide-quote):has('+pill+' '+labels+'))';
+      const quote='[data-folio-input] :is('+resource+','+file+')';
       const line='[data-folio-input] [data-testid="attachment-line"]'+withQuote;
       skin.textContent=`
         ${prose} :is(p,li),${chat} [data-testid="user-message"] [data-message-text="true"] {
@@ -50,7 +51,7 @@ export function enhanceInput(anchor:HTMLElement,colors?:PluginHostProps["theme"]
         ${prose} pre{white-space:pre;overflow-wrap:normal;overscroll-behavior-x:contain}
         ${prose} :is(th,td){overflow-wrap:anywhere}
         [data-folio-input] textarea[data-composer-input]{line-height:1.5!important;caret-color:${v?.ink||"auto"}}
-        [data-folio-input]:has([data-testid="composer-plugin-resource-attachment-pill"] svg.lucide-quote) textarea[data-composer-input]{margin-top:8px!important}
+        [data-folio-input]${withQuote} textarea[data-composer-input]{margin-top:8px!important}
         /* Native single-line trays clip the second line of a reference. */
         ${line},${line}>div${withQuote},[data-folio-input] [data-testid="composer-attachment-tray"]${withQuote}{height:auto!important;min-height:46px!important}
         ${line}{overflow-x:auto!important;overscroll-behavior-x:contain}

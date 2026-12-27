@@ -77,6 +77,12 @@ try {
   }
   console.log("Verified draft, native tools and folder filters in the unified sidebar");
   await label("添加附件").click();
+  const [picker]=await Promise.all([page.waitForEvent("filechooser"),text("上传文件或图片").click()]);
+  await picker.setFiles([{name:"Local.txt",mimeType:"text/plain",buffer:Buffer.from("local draft")}]);
+  await label("移除 Local.txt").click();
+  assert.equal(await prompt.inputValue(),"草稿 Draft");
+  await assert.rejects(stat(join(root,"uploads")),e=>e.code==="ENOENT");
+  await label("添加附件").click();
   await text("办公模板").click();
   await text("起草文稿").click();
   await label("填写要求").fill("保留原稿");
