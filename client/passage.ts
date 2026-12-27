@@ -61,7 +61,7 @@ export const passageBridge=String.raw`<style>article p[data-folio-mark]{backgrou
  });
 })();</script>`;
 
-import {documentPath} from "./reply-files";
+import {isReadable} from "./reader-target";
 import type {PluginWorkspaceLayout} from "@getpaseo/plugin/client";
 // The Web chip exposes a title and a label, not the SDK attachment ID.
 // Never redirect an old chip to a different file if those visible fields collide.
@@ -76,7 +76,7 @@ function read(scope:string):Saved[]{
 export function restorePassage(scope:string,label:string,title:string):Passage|undefined{
  try{
   const saved=read(scope).find(r=>r?.key===signature(lookup(scope,label,title)));
-  if(saved&&typeof saved.path==="string"&&documentPath(saved.path)===saved.path&&Number.isSafeInteger(saved.index)&&saved.index>=0&&typeof saved.signature==="string"&&/^\d+-\d+-\d+$/.test(saved.signature))
+  if(saved&&typeof saved.path==="string"&&isReadable(saved.path)&&Number.isSafeInteger(saved.index)&&saved.index>=0&&typeof saved.signature==="string"&&/^\d+-\d+-\d+$/.test(saved.signature))
     return {fileId:saved.fileId,stamp:saved.stamp,path:saved.path,index:saved.index,signature:saved.signature,label,paragraph:""};
  }catch{}
 }
@@ -99,7 +99,7 @@ export function rememberPassage(scope:string,p:Passage,title:string){
  if(cache.size>100)cache.delete(cache.keys().next().value!);
 }
 export function savedSources(scope:string){
- try{return read(scope).filter(r=>r&&typeof r.path==="string"&&documentPath(r.path)===r.path&&Number.isSafeInteger(r.index)&&r.index>=0&&typeof r.signature==="string"&&/^\d+-\d+-\d+$/.test(r.signature))}
+ try{return read(scope).filter(r=>r&&typeof r.path==="string"&&isReadable(r.path)&&Number.isSafeInteger(r.index)&&r.index>=0&&typeof r.signature==="string"&&/^\d+-\d+-\d+$/.test(r.signature))}
  catch{return []}
 }
 export function clearSources(scope:string){
@@ -123,13 +123,13 @@ export function bindPassages(anchor:HTMLElement,scope:string,api:PluginWorkspace
   if(!label||!title||!(label.startsWith("摘录 · ")||label.startsWith("Excerpt · ")))return;
   const key=lookup(scope,label,title);
   const p=cache.has(key)?cache.get(key):restorePassage(scope,label,title);
-  if(!p||documentPath(p.path)!==p.path)return;
+  if(!p||!isReadable(p.path))return;
   const n=++serial;
   let path=p.path;
   if(resolve&&p.fileId){
    ev.preventDefault();ev.stopPropagation();
    try{path=await resolve(p)}catch{return}
-   if(serial!==n||documentPath(path)!==path)return;
+   if(serial!==n||!isReadable(path))return;
   }
   const s=api.get(),chat=s.tabs.find(t=>t.params.agentId===agent&&s.panes.some(x=>x.activeTabId===t.id));
   if(!chat?.paneId)return;

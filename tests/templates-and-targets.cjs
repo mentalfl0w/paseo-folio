@@ -24,3 +24,5 @@ assert.equal(readableAnswer("\u001b[32m第一段\u001b[0m\n"+ui+"ui\nCard()\n"+u
 assert.equal(readableAnswer(ui+"js\nprint()\n"+ui),ui+"js\nprint()\n"+ui);
 assert.equal(readableAnswer(ui+"ui\npartial"),ui+"ui\npartial");
 console.log("PASS templates, reader targets, names, quoted text");
+for(const path of ["notes.md","会议记录.txt","schedule.csv"])assert.equal(documentTarget(path).panelId,readerId);
+for(const path of ["../notes.md","/tmp/file.txt","C:/notes.md","../.hidden.csv"])assert.equal(documentTarget(path).panelId,"paseo/file");

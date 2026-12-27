@@ -1,3 +1,4 @@
+import {addQuote,attachmentKey,draftId} from "./drafts";
 import {palette} from "./visual";
 import {tr} from "./lang";
 import {useCatalog} from "./use-catalog";
@@ -69,6 +70,7 @@ function Reader({
   host,
   tab,
   navigation,
+  openScreen,
   layout,
 }: PluginFilePanelProps & {
   snapshot?:boolean;backup:()=>void;
@@ -441,6 +443,14 @@ function Reader({
             </View>}
             {layout.platform==="web"&&relative&&documentPath(relative)===relative&&chats.length
               ?agentId?action(tr("引用追问","Ask about selection"),ask,true):null
+              :layout.platform==="web"&&relative&&directory&&mark&&mark.text===quote
+              ?action(tr("引用追问","Ask about selection"),()=>{
+                if(!addQuote(attachmentKey(draftId(host.id,workspaceId),directory),{path:relative,location:"正文 "+(mark.index+1),excerpt:quote})){
+                  tell(tr("请先移除一个附件。","Remove an attachment first."));return;
+                }
+                openScreen({screenId:"home",params:{folder:workspaceId,section:"new",focusId:String(Date.now())}});
+                choose("");
+              },true)
               :action(
               tr("引用","Quote"),
               () => {

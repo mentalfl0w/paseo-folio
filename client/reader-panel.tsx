@@ -1,3 +1,5 @@
+import {textPath,isReadable} from "./reader-target";
+import {TextReader} from "./text-reader";
 import {tr} from "./lang";
 import React,{useEffect,useMemo,useState} from "react";
 import {View,Text,Pressable} from "react-native";
@@ -5,11 +7,9 @@ import {useRpc,useWorkspace,useWorkspaceLayout,type PluginFile,type PluginWorksp
 import {inspectRpc,currentRpc} from "../shared/archive";
 import {DocumentPanel} from "./document";
 import {uiSize} from "./visual";
-import {documentPath} from "../shared/reply-files";
-type Props=PluginWorkspacePanelProps<{path:string}>;
+type Props=PluginWorkspacePanelProps<{path:string;lineStart?:number}>;
 
-// The workspace panel never acquires a host write handle. Restore operations
-// remain in Paseo's file panel, which handles conflicts and modified state.
+// Folio previews are read-only. Editing the original remains in Paseo’s file panel.
 export function ReaderPanel(props:Props){
  const {workspaceId,params:{path},host,tab,theme}=props;
  const w=useWorkspace(workspaceId),layout=useWorkspaceLayout(workspaceId);
@@ -21,12 +21,12 @@ export function ReaderPanel(props:Props){
  const name=path.split("/").pop()!;
  useEffect(()=>{tab.setTitle(name)},[tab.setTitle,name]);
  useEffect(()=>{
-   if(!dir||documentPath(path)!==path)return;
+   if(!dir||!isReadable(path))return;
    let live=true;
    const failed=(error:string)=>live&&set({key,error,size:0,stamp:""});
    inspect({workspace:workspaceId,path}).then(r=>{
     if(!live)return;
-    if(r.status!=="ready")return failed(r.status==="large"?tr("仅支持 5 MB 以内的 Word 文档","Word files up to 5 MB only"):tr("文件已移动或当前无法读取。","File moved or unavailable."));
+    if(r.status!=="ready")return failed(r.status==="large"?tr("仅支持 5 MB 以内的文档","Documents up to 5 MB only"):tr("文件已移动或当前无法读取。","File moved or unavailable."));
     set({key,stamp:r.stamp??"",size:r.size});
    }).catch(()=>failed(tr("暂时无法读取，请检查连接。","Cannot read. Check your connection.")));
    return ()=>{live=false};
@@ -34,8 +34,8 @@ export function ReaderPanel(props:Props){
  const file=useMemo<PluginFile|undefined>(()=>{
    if(!dir||info?.key!==key||info.error)return;
    const denied=async():Promise<never>=>{throw Error(tr("请从 Paseo 文件标签操作原件。","Use the Paseo file tab for the original."))};
-   return {path:dir.replace(/[\\/]$/,"")+"/"+path,name,extension:"docx",size:info.size,modifiedAt:info.stamp,
-     mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+   return {path:dir.replace(/[\\/]$/,"")+"/"+path,name,extension:path.split(".").pop()!.toLowerCase(),size:info.size,modifiedAt:info.stamp,
+     mimeType:textPath(path)?"text/plain":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
      readBytes:()=>current({workspace:workspaceId,path}),readText:denied,url:denied,writeBytes:denied,writeText:denied,
      watch(listener){
        let live=true,checking=false,stamp=info.stamp;
@@ -55,8 +55,9 @@ export function ReaderPanel(props:Props){
        return ()=>{live=false;clearInterval(timer);stop()};
      }};
  },[key,info,current,inspect,layout,tab.id]);
+ if(file&&textPath(path))return <TextReader key={key} {...props} file={file} path={path}/>;
  if(file)return <DocumentPanel {...props} file={file} snapshot/>;
- const error=documentPath(path)!==path?tr("文档路径无效。","Invalid document path."):info?.key===key?info.error:undefined;
+ const error=!isReadable(path)?tr("文档路径无效。","Invalid document path."):info?.key===key?info.error:undefined;
  return <View style={{padding:20,gap:10}}>
   <Text accessibilityLiveRegion="polite" style={{color:theme.colors.foreground,fontSize:uiSize(theme,16)}}>{error||tr("正在打开文档…","Opening document…")}</Text>
   {error&&<Pressable accessibilityRole="button" style={{padding:12}} onPress={()=>bump(v=>v+1)}><Text style={{fontSize:uiSize(theme,16),color:theme.colors.foreground}}>{tr("重新读取","Reload")}</Text></Pressable>}
