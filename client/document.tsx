@@ -443,7 +443,7 @@ function Reader({
       )}
       {!!result && action(result + "　×", () => report(""))}
       {quote !== "" && (
-        <View style={{ backgroundColor: c.surface1, padding: 8, gap: 3 }}>
+        <View style={{ backgroundColor: c.surface0, borderBottomWidth:1,borderColor:skin.line,paddingHorizontal:10,paddingVertical:5,gap:3 }}>
           {notice.startsWith(tr("请选中","Select")) ? (
             <TextInput
               accessibilityLabel={tr("摘录全文","Full excerpt")}
@@ -459,14 +459,7 @@ function Reader({
                 fontSize:uiSize(theme,14),
               }}
             />
-          ) : (
-            <Text
-              numberOfLines={2}
-              style={{ color: c.foreground, fontSize:uiSize(theme,13), lineHeight:leading(theme,20) }}
-            >
-              {revision?.text||quote}
-            </Text>
-          )}
+          ) : extra&&<Text selectable numberOfLines={3} style={{color:c.foreground,fontSize:uiSize(theme,14),lineHeight:leading(theme,21)}}>{revision?.text||quote}</Text>}
           <View
             style={{
               flexDirection: "row",
@@ -474,9 +467,10 @@ function Reader({
               flexWrap: "wrap",
             }}
           >
-            {(!tight||!!notice)&&<Text style={{flexGrow:1,minWidth:90,color:c.foregroundMuted,fontSize:uiSize(theme,12)}}>
+            {(extra||!!notice)&&<Text style={{flexGrow:1,flexShrink:1,minWidth:90,color:c.foregroundMuted,fontSize:uiSize(theme,12)}}>
               {notice || (revision?.text||quote).length + tr(" 字符"," characters")}
             </Text>}
+            {!notice&&!extra&&<View style={{flexGrow:1}}/>}
             {canTrack&&!!selected&&selected.length<=1500&&!/[\r\n]/.test(selected)&&action(tr("修订选文","Revise selection"),()=>track(selected))}
             {chats.length>1&&destination&&<Pressable accessibilityRole="button" accessibilityLabel={tr("更换引用对话","Change target chat")} onPress={()=>pickChat(!choosing)} style={{maxWidth:210,minHeight:44,flexDirection:"row",alignItems:"center",gap:5,paddingHorizontal:8}}>
               <Text numberOfLines={1} style={{flexShrink:1,color:c.foregroundMuted,fontSize:uiSize(theme,13)}}>{destination.title}</Text><Icon name="ChevronDown" size={14} color={c.foregroundMuted}/>

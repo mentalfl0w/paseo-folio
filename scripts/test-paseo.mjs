@@ -125,7 +125,7 @@ try {
   assert.equal(await text("工作文件夹").isVisible(),false);
   await text("收录文件").click();
   await label("收录 Notes.md").click();
-  await text("已收录，并在主机保存了对比版本。").waitFor();
+  await text("已收录，可与此版本对比。").waitFor();
   await writeFile(sample,"# Delivery\n\nUpdated schedule.\n\nNotify the team.\n");
   await label("审阅 Notes.md").click();
   await text("修改后").waitFor();
@@ -138,6 +138,11 @@ try {
   await text("取消").click();
   await text("确认此版本").click();
   await text("已确认当前版本，原文件未改动。").waitFor();
+  await label("打开文件 Notes.md").waitFor();
+  assert.equal(await label("审阅 Notes.md").isVisible(),false);
+  await label("更多操作 Notes.md").click();
+  await label("审阅 Notes.md").click();
+  await text("收起对比").waitFor();
   await text("首页").click();
   await label("打开最近文件 Notes.md").waitFor();
   const other=join(root,"Other");

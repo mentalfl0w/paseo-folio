@@ -1,7 +1,8 @@
+import {ReviewAction} from "./review-action";
 import React,{useRef,useState} from "react";
-import {View,Text,Pressable} from "react-native";
+import {View,Text} from "react-native";
 import {usePaseo,useRpc,useWorkspace,type PluginScreenProps} from "@getpaseo/plugin/client";
-import {Icon} from "@getpaseo/plugin/client/ui";
+
 import {deliveryKey} from "../shared/deliveries";
 import {reviewRpc} from "../shared/review";
 import {palette,uiSize} from "./visual";
@@ -33,10 +34,7 @@ export function ApproveCopy({workspace,path,sha256,theme,show}:{
    state==="changed"?tr("文件已变化，请重新打开核对。","File changed. Reopen it to review."):
    state==="error"?tr("副本已保存，确认失败。请重试。","Copy saved. Approval failed. Try again."):
    tr("确认后会记录到工作区成果，不会对外发送。","Approval records this version in Deliverables. Nothing is sent externally.")}</Text>
-  {state!=="changed"&&(state!=="saved"||show)&&<Pressable accessibilityRole="button" disabled={!space||state==="busy"} onPress={state==="saved"?show:approve}
-   style={{minHeight:44,paddingHorizontal:12,borderRadius:8,backgroundColor:v.accent,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7}}>
-    <Icon name={state==="saved"?"Files":"Check"} size={17} color={v.onAccent}/>
-    <Text style={{...label,flexShrink:1,color:v.onAccent}}>{state==="saved"?tr("查看成果","View deliverables"):state==="busy"?tr("正在核对…","Checking…"):tr("确认并收录成果","Approve and track")}</Text>
-  </Pressable>}
+  {state!=="changed"&&(state!=="saved"||show)&&<ReviewAction theme={theme} primary disabled={!space||state==="busy"} onPress={state==="saved"?()=>show?.():approve}
+   title={state==="saved"?tr("查看成果","View deliverables"):state==="busy"?tr("正在核对…","Checking…"):tr("确认并收录成果","Approve and track")}/>}
  </View>
 }

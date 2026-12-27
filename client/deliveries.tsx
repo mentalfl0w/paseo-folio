@@ -1,3 +1,4 @@
+import {ReviewAction} from "./review-action";
 import {ChangeView} from "./change-view";
 import {sampleLabel} from "./lang";
 import {tr} from "./lang";
@@ -81,7 +82,7 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
  const choices=data?.paths.filter(path=>(!related||related.has(path))&&readablePath.safeParse(path).success&&!selected.has(path)&&path.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>Number(recent.has(b))-Number(recent.has(a)))??[];
  const c=theme.colors,v=palette(c),style={fontSize:uiSize(theme,15),lineHeight:leading(theme,23),color:c.foreground};
  const bar={flexDirection:"row" as const,flexWrap:"wrap" as const,alignItems:"center" as const,gap:8};
- const button=(title:string,fn:()=>void,label=title,primary=false)=><Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={fn} style={{maxWidth:"100%",minHeight:42,justifyContent:"center",backgroundColor:primary?v.accent:c.surface1,borderRadius:8,paddingHorizontal:12,paddingVertical:7,opacity:busy?.6:1}}><Text style={{...style,color:primary?v.onAccent:v.emphasis}}>{title}</Text></Pressable>;
+ const button=(title:string,fn:()=>void,label=title,primary=false)=><ReviewAction key={label} theme={theme} title={title} label={label} primary={primary} disabled={busy} onPress={fn}/>;
  async function act(fn:()=>Promise<void>){
   if(lock.current)return;
   generation.current++;lock.current=true;wait(true);say("");
@@ -99,7 +100,7 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
    const file=await run({workspace:folder,path,op:"collect"});
    if(!file.receipt){say(reviewLabel(file)+tr("，未收录。",". Not tracked."));return}
    await save(path,file);
-   set(last=>new Map(last).set(path,file));toggle(false);search("");say(tr("已收录，并在主机保存了对比版本。","Tracked. Comparison copy saved on host."));
+   set(last=>new Map(last).set(path,file));toggle(false);search("");say(tr("已收录，可与此版本对比。","Added. You can compare future changes against this version."));
   });
  }
  function inspect(row:Row,op:"preview"|"approve"|"revise",expected?:string){
@@ -159,7 +160,7 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
    {choices.filter(path=>recent.has(path)&&path.toLowerCase().includes(term)).slice(0,3).map(path=>button(path,()=>collect(path),tr("收录 ","Track ")+path))}
   </View>}
   {show&&<>
-   <Text style={style}>{tr("收录时在主机保存对比版本。任务生成的文件优先列出。","Tracking saves a copy on the host. Task outputs appear first.")}</Text>
+   <Text style={style}>{tr("工作区会保留一份副本，方便以后对比。","A copy is kept for future comparisons.")}</Text>
    <TextInput accessibilityLabel={tr("筛选可收录文件","Filter available files")} value={query} onChangeText={search} placeholder={tr("按文件名筛选","Filter by name")} placeholderTextColor={c.foregroundMuted} style={{...style,minHeight:44,padding:10,backgroundColor:c.surface0}}/>
    {choices.slice(0,10).map(path=>button((recent.has(path)?tr("任务文件 · ","Task output · "):"")+path,()=>collect(path),tr("收录 ","Track ")+path))}
    <Text style={style}>{!data?data===null?tr("无法读取目录","Cannot read directory"):tr("正在读取…","Loading…"):!choices.length?tr("没有匹配的文件","No matching files"):choices.length>10?tr("仅显示前 10 份，可输入文件名筛选","First 10 files shown. Filter by name."):tr("选择文件即可收录","Select a file to track")}</Text>
@@ -181,14 +182,15 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
       <Text accessibilityLiveRegion="polite" style={{...style,fontSize:uiSize(theme,13),color:v.muted}}>{reviewLabel(file,r.review)}{r.review?" · "+new Date(r.review.at).toLocaleString(tr("zh-CN","en-US")):""}</Text>
      </View>
      <View style={bar}>
-      {button(p?tr("收起对比","Hide comparison"):tr("对比与审阅","Compare and review"),()=>{confirmRemoval("");p?view(undefined):inspect(r,"preview")},p?tr("收起对比","Hide comparison"):tr("审阅 ","Review ")+path,!p&&!priority(r))}
+      {priority(r)&&!p?button(tr("打开","Open"),()=>open(path),tr("打开文件 ","Open file ")+path):button(p?tr("收起对比","Hide comparison"):tr("对比与审阅","Compare and review"),()=>{confirmRemoval("");p?view(undefined):inspect(r,"preview")},p?tr("收起对比","Hide comparison"):tr("审阅 ","Review ")+path,!p&&!priority(r))}
       {options(tr("更多操作 ","More actions ")+path,path)}
      </View>
     </View>
     {menu?.path===path&&<Modal open title={tr("文件操作","File actions")} onOpenChange={value=>{if(!value)close()}}>
      <Modal.Content>
      <Text selectable style={style}>{path}</Text>
-     {file?.status==="ready"&&button(tr("打开原件","Open original"),()=>{close();open(path)})}
+     {!!priority(r)&&!p&&button(tr("对比与审阅","Compare and review"),()=>{close();inspect(r,"preview")},tr("审阅 ","Review ")+path)}
+     {!priority(r)&&file?.status==="ready"&&button(tr("打开原件","Open original"),()=>{close();open(path)})}
      {file?.version&&file.status==="ready"&&button(tr("继续处理","Continue"),()=>{
        close();
        if(draft){say(tr("请先关闭当前草稿。","Close the current draft first."));return}
@@ -208,9 +210,9 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
          first={!change.context||change.context.start===i}
          last={change.context?.start!==shown[i+1]?.context?.start}/>)}
      {(p.changes?.length??0)>limit&&button(tr("查看更多差异","More changes"),()=>more(limit+5))}
-     {p.changes?.length===0&&<Text style={style}>{tr("文件字节已改变，未发现可展示的正文差异。","File bytes changed. No visible text differences.")}</Text>}
-     {!p.changes?.length&&p.sample?.map((s,i)=><Text key={i} selectable style={style}>{sampleLabel(s)}</Text>)}
-     <Text style={{...style,color:v.muted,fontSize:uiSize(theme,13)}}>{p.partial?tr("仅展示部分差异，","Partial comparison. "):""}{tr("摘要和正文对比不涵盖图片、批注或版式。请打开原件核实。确认后保存当前版本作为下次对比依据。","Open the original to check images, comments and layout. Approval saves this version for future comparisons.")}</Text>
+     {p.changes?.length===0&&<Text style={style}>{tr("文件有变化，正文未见差异。","File changed. No visible text differences.")}</Text>}
+     {!p.changes?.length&&p.sample?.map((s,i)=><Text key={i} selectable style={style}>{sampleLabel(s.replace(/^正文 \d+(?: · 标题)?　/u,""))}</Text>)}
+     <Text style={{...style,color:v.muted,fontSize:uiSize(theme,13)}}>{p.partial?tr("仅展示部分差异，","Partial comparison. "):""}{tr("图片、批注和版式请打开原件核对。确认后可与此版本对比。","Open the original to check images, comments and layout. Approval saves this version for future comparisons.")}</Text>
      <View style={bar}>{button(tr("确认此版本","Approve version"),()=>inspect(r,"approve",p.version),tr("确认此版本","Approve version"),true)}{button(tr("需要修改","Request changes"),()=>inspect(r,"revise",p.version))}</View>
     </View>}
    </View>;
