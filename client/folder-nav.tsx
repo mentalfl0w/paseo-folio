@@ -66,7 +66,7 @@ export function Commands({theme,host,openScreen,currentScreen}:PluginSidebarItem
   else show(spaces.length?"switch":"add");
  }
  return <View testID="folio-navigation" style={{paddingHorizontal:8,paddingVertical:6,gap:6}}>
-  <SidebarRow id="switch-folder" icon={folioIcon} label={workspaceLabel(w)||tr("选择工作区","Choose workspace")}
+  <SidebarRow id="switch-folder" icon={folioIcon} label={w?tr("切换工作区","Switch workspace"):tr("选择工作区","Choose workspace")}
    onPress={()=>show(menu?"":spaces.length?"switch":"add")}
    trailing={<View style={{flexDirection:"row",alignItems:"center"}}>
     <Pressable accessibilityRole="button" accessibilityLabel={tr("添加工作文件夹","Add workspace")}
@@ -149,7 +149,7 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
     if(view.layout.compact)view.dismiss();
    }}>
     <Icon name={on?"FolderOpen":"Folder"} size={16} color={on?v.emphasis:c.foregroundMuted}/>
-    <Text numberOfLines={1} style={{flex:1,fontSize:view.theme.fontSize?.base??14,fontWeight:"500",color:v.ink}}>{title}</Text>
+    <Text numberOfLines={1} style={{flex:1,fontSize:view.theme.fontSize?.base??14,fontWeight:on?"700":"500",color:v.ink}}>{title}</Text>
 
    </Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel={tr("新对话 · ","New chat · ")+title} style={{padding:9}} onPress={()=>{toggle(true);openFolderPage(refValue,"new");if(view.layout.compact)view.dismiss()}}>

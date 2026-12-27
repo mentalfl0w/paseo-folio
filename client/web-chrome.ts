@@ -90,8 +90,12 @@ export function foldFooter(anchor:HTMLElement){
   const panelRoot='[data-testid="agent-list-panel"]:has([data-testid="folio-fold-tools"]):has([data-testid="folio-navigation"])';
   const root='[data-testid="agent-list-panel"]:has([data-testid="folio-fold-tools"]) [data-testid="sidebar-footer"]';
   // Limit the reversible Git shortcuts to a desktop pane with Folio's own composer.
+  const tabs='[data-testid="wide-shell"]:has([data-testid="folio-fold-tools"]) [data-testid="workspace-pane-main"]:has([data-testid^="folio-composer"]) [data-testid="workspace-tabs-row"]';
   const dock='[data-testid="wide-shell"]:has([data-testid="folio-fold-tools"]) [data-testid="workspace-pane-main"]:has(:is([data-testid="folio-composer"],[data-testid="folio-composer-large"])) [data-testid="composer-dock-header"]';
   style.textContent=`
+    ${tabs}:has(button[data-testid^="workspace-tab-agent_"]) {min-height:44px!important}
+    ${tabs} button[data-testid^="workspace-tab-agent_"] {min-height:34px!important;max-width:clamp(160px,18vw,248px)!important;border-radius:7px!important}
+    ${tabs} button[data-testid^="workspace-tab-agent_"][aria-selected="true"] {min-width:clamp(160px,18vw,248px)!important;box-shadow:inset 0 -2px currentColor}
     ${dock} button:is([data-testid="changes-primary-cta"],[data-testid="changes-primary-cta-caret"],[data-testid="workspace-open-in-editor-primary"],[data-testid="workspace-open-in-editor-caret"],[data-testid="workspace-scripts-button"]),
     ${panelRoot} [data-testid^="worktree-setup-callout-"],
     ${panelRoot} :is([data-testid="sidebar-search"],[data-testid="sidebar-global-new-workspace"],[data-testid="sidebar-add-project"]) {display:none!important}

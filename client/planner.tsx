@@ -60,6 +60,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
  const v=palette(theme.colors),c=theme.colors;
  const normal={fontSize:uiSize(theme,15),lineHeight:leading(theme,23),color:v.ink};
  const muted={...normal,fontSize:uiSize(theme,14),color:v.muted};
+ const section={...normal,fontWeight:"600" as const,fontSize:uiSize(theme,16)};
  const box={...normal,borderRadius:12,borderWidth:1,borderColor:v.line,backgroundColor:v.canvas,minHeight:46,padding:11};
  const action=(title:string,fn:()=>void,primary=false,label=title,disabled=false)=><Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={disabled||busy} onPress={fn}
  style={({pressed})=>({borderRadius:8,backgroundColor:primary?v.accent:pressed?v.tint:c.surface1,minHeight:42,minWidth:42,alignItems:"center",justifyContent:"center",paddingHorizontal:14,paddingVertical:8,opacity:disabled||busy?.55:1,maxWidth:"100%"})}>
@@ -164,36 +165,36 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
     <Icon name="ChevronRight" size={18} color={v.emphasis}/>
   </Pressable>)}
   {p&&<View style={{gap:18,paddingBottom:24}}>
-   {!editing&&!draft?<View style={{gap:22}}>
-    <View style={{...row,justifyContent:"space-between"}}>
-     <Text accessibilityRole="header" style={{...normal,flexGrow:1,flexShrink:1,fontWeight:"600",fontSize:uiSize(theme,24),lineHeight:leading(theme,32)}}>{p.title}</Text>
+   {!editing&&!draft?<View style={{gap:28}}>
+    <View style={{...row,justifyContent:"space-between",gap:14}}>
+     <View style={{flexGrow:1,flexShrink:1,gap:7}}>
+      <Text accessibilityRole="header" style={{...normal,fontWeight:"600",fontSize:uiSize(theme,24),lineHeight:leading(theme,32)}}>{p.title}</Text>
+      <Text style={muted}>{status(p.state)}{p.steps.length?" · "+progress(p):""}</Text>
+     </View>
      {action(tr("编辑任务","Edit task"),()=>configure(true))}
-    </View>
-    <View style={row}>
-     <Text style={{...muted,flexGrow:1}}>{status(p.state)}{p.steps.length?" · "+progress(p):""}</Text>
      {dirty&&action(tr("保存任务","Save task"),()=>void perform(async()=>{await save(p)}),true)}
      {!done&&action(tr("继续到新对话","Continue in new chat"),()=>void perform(()=>prepare(p)),!dirty)}
      {p.state!=="done"&&!remaining&&action(tr("完成任务","Mark done"),()=>void perform(async()=>{await save({...p,state:"done"})}))}
     </View>
     {!!p.steps.length&&<View style={{gap:6}}>
-     <View style={{height:4,borderRadius:4,backgroundColor:v.line,marginBottom:14}}><View style={{height:4,borderRadius:4,backgroundColor:v.accent,width:((p.steps.length-(remaining??0))*100/p.steps.length+"%") as `${number}%`}}/></View>
-     <Text style={{...muted,marginBottom:6}}>{tr("任务步骤","Steps")}</Text>
+     <Text accessibilityRole="header" style={section}>{tr("任务步骤","Steps")}</Text>
+     <View style={{height:4,borderRadius:4,backgroundColor:v.line,marginTop:6,marginBottom:10}}><View style={{height:4,borderRadius:4,backgroundColor:v.accent,width:((p.steps.length-(remaining??0))*100/p.steps.length+"%") as `${number}%`}}/></View>
      {p.steps.map((s,i)=><Pressable key={i} accessibilityRole="checkbox" accessibilityState={{checked:s.done}} accessibilityLabel={s.title}
       disabled={busy} onPress={()=>edit({...p,state:"in_progress",steps:p.steps.map((r,n)=>i===n?{...r,done:!r.done}:r)})}
-      style={{...row,padding:10,minHeight:44,borderRadius:8,backgroundColor:i===nextStep?v.soft:"transparent"}}>
+      style={{...row,padding:12,minHeight:48,borderRadius:8,backgroundColor:i===nextStep?v.soft:"transparent"}}>
       <Icon name={s.done?"Check":"Circle"} size={17} color={v.emphasis}/>
-      <Text style={{...normal,flex:1,color:s.done?v.muted:v.ink,textDecorationLine:s.done?"line-through":"none"}}>{s.title}</Text>
+      <Text style={{...normal,flex:1,fontWeight:i===nextStep?"600":"400",color:s.done?v.muted:v.ink,textDecorationLine:s.done?"line-through":"none"}}>{s.title}</Text>
       {i===nextStep&&<Text style={muted}>{tr("下一步","Next")}</Text>}
      </Pressable>)}
     </View>}
-    {!!p.note&&<View style={{gap:7}}><Text style={muted}>{tr("进度备注","Progress notes")}</Text><Text selectable style={normal}>{p.note}</Text></View>}
+    {!!p.note&&<View style={{gap:7}}><Text accessibilityRole="header" style={section}>{tr("进度备注","Progress notes")}</Text><Text selectable style={normal}>{p.note}</Text></View>}
     {!!p.materials.length&&<View style={{gap:6,paddingTop:20,borderTopWidth:1,borderColor:v.line}}>
-     <Text style={muted}>{tr("任务材料","Materials")}</Text>
+     <Text accessibilityRole="header" style={section}>{tr("任务材料","Materials")}</Text>
      {p.materials.map(m=><Pressable key={m.path} accessibilityRole="button" accessibilityLabel={tr("打开 ","Open ")+m.path} onPress={()=>void perform(()=>open(m))} style={{...row,minHeight:42}}>
       <Icon name="FileText" size={17} color={v.emphasis}/><Text style={{...normal,flex:1}}>{m.path}</Text><Icon name="ChevronRight" size={16} color={v.muted}/>
      </Pressable>)}
     </View>}
-    {!!p.agents.length&&<View style={{gap:4}}><Text style={muted}>{tr("关联对话","Linked chats")}</Text>{p.agents.map(id=><Session key={id} id={id} {...props}/>)}</View>}
+    {!!p.agents.length&&<View style={{gap:4}}><Text accessibilityRole="header" style={section}>{tr("关联对话","Linked chats")}</Text>{p.agents.map(id=><Session key={id} id={id} {...props}/>)}</View>}
     {!!related.size&&!dirty&&<Deliveries {...{folder,theme,host,navigation,related}} term=""/>}
    </View>:<>
    <TextInput style={box} accessibilityLabel={tr("任务名称","Task name")} placeholder={tr("任务名称","Task name")} placeholderTextColor={c.foregroundMuted} value={p.title} editable={!busy&&!draft} maxLength={120} onChangeText={title=>edit({...p,title})}/>

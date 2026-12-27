@@ -145,7 +145,7 @@ function ChatTools({pop,large,resize,files,web}:{files:boolean;web:boolean;pop:P
   if(browse)return <CommandPanel key={JSON.stringify([pop.host.id,pop.workspaceId,pop.agentId])} pop={pop} skills={browse==="skills"} back={()=>open(null)}/>;
   function item(label:string,icon:string,run:()=>void){
     return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run}
-      style={({pressed})=>({flexDirection:"row",alignItems:"center",minHeight:48,gap:12,paddingHorizontal:14,borderRadius:10,backgroundColor:pressed?v.soft:"transparent"})}>
+      style={({pressed})=>({flexDirection:"row",alignItems:"center",minHeight:ui>=17?48:40,gap:9,paddingHorizontal:10,paddingVertical:6,borderRadius:7,backgroundColor:pressed?v.soft:"transparent"})}>
       <Icon name={icon} size={ui+3} color={v.emphasis}/>
       <Text style={{fontSize:ui,flexShrink:1,color:v.ink}}>{label}</Text>
     </Pressable>;
@@ -155,15 +155,15 @@ function ChatTools({pop,large,resize,files,web}:{files:boolean;web:boolean;pop:P
     pop.close();
     pop.openScreen({screenId:"home",params:{section,folder:pop.workspaceId,focusId:String(Date.now())}});
   }
-  return <ScrollView style={{maxHeight:410}} contentContainerStyle={{padding:6,minWidth:210}}>
+  return <ScrollView style={{maxHeight:350}} contentContainerStyle={{padding:5,minWidth:176}}>
     {files&&item(tr("引用文件","Attach reference"),"Files",()=>open("file"))}
     {item(tr("办公模板","Templates"),"FileText",()=>open("templates"))}
     {item(tr("技能与命令","Skills and commands"),"Sparkles",()=>open("skills"))}
     {web&&item(tr("引用来源","Sources"),"Quote",()=>open("sources"))}
     {web&&item(large?tr("恢复字号","Reset text size"):tr("放大字号","Larger text"),"Type",()=>{pop.close();resize()})}
     {web&&pop.workspaceId&&<View style={{borderTopWidth:1,borderColor:v.line,marginTop:4,paddingTop:4}}>
-      {item(tr("工作区文件","Workspace files"),"Files",()=>visit("files"))}
-      {item(tr("成果","Deliverables"),"Files",()=>visit("outputs"))}
+      {item(tr("工作区文件","Workspace files"),"Folder",()=>visit("files"))}
+      {item(tr("成果","Deliverables"),"FileCheck",()=>visit("outputs"))}
       {item(tr("任务","Tasks"),"ListChecks",()=>visit("pending"))}
     </View>}
   </ScrollView>;
