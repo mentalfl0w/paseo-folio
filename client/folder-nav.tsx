@@ -1,3 +1,5 @@
+import {plans} from "../shared/plan";
+import {remember as rememberSearch} from "./browse-state";
 import {tr} from "./lang";
 import {uiSize} from "./visual";
 import {readFlag,FolderActions,Switcher,AddFolder} from "./folder-controls";
@@ -22,7 +24,7 @@ function subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(f
 function openFolderPage(ref:WorkspaceRef,section:"files"|"pending"|"new"){
  const open=launchers.get(ref.hostId);
  if(!open)return false;
- if(section==="files")forget(ref.hostId);
+
  remember(ref);
  open({screenId:"home",params:{section,folder:ref.id,focusId:String(Date.now())}});
  return true;
@@ -97,7 +99,8 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
  const title=w?.title||w?.name||w?.projectDisplayName||tr("文件夹","Folders"),match=title.toLowerCase().includes(term);
  const rows=useAgents({where:a=>a.workspace.key===refValue.key&&!a.background&&a.status!=="closed"&&(match||!!a.title?.toLowerCase().includes(term)),orderBy:["lastActivityAt","desc"]});
  useEffect(()=>{if(on)toggle(true)},[on]);
- if(!w||(!match&&!rows.length))return null;
+ const matches=term?plans(w?.metadata??{}).filter(p=>[p.title,p.note,...p.steps.map(s=>s.title)].some(t=>t.toLowerCase().includes(term))):[];
+ if(!w||(!match&&!rows.length&&!matches.length&&!on))return null;
  const c=view.theme.colors,v=palette(c),visible=!!term||(expanded??(on||first));
  return <View style={{marginTop:2,gap:2}}>
   <View style={{flexDirection:"row",alignItems:"center"}}>
@@ -115,14 +118,21 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
   </View>
   {actions&&<FolderActions theme={view.theme} folder={refValue} close={()=>manage(false)}/>}
   {visible&&<View style={{borderLeftWidth:1,borderColor:v.line,marginLeft:12,paddingLeft:6,gap:2}}>
+   {!!term&&on&&!!w.directory&&<Pressable accessibilityRole="button" onPress={()=>{
+     rememberSearch({page:7,host:refValue.hostId,workspace:refValue.id,directory:w.directory!,query:term.slice(0,100),paths:[]});
+     openFolderPage(refValue,"files");
+   }} style={{padding:10}}><Text style={{color:c.foreground,fontSize:uiSize(view.theme,14)}}>{tr("搜索文件内容","Search file contents")} →</Text></Pressable>}
+   {matches.map(p=><Pressable key={p.id} accessibilityRole="button" style={{padding:10}} onPress={()=>openFolderPage(refValue,"pending")}>
+    <Text numberOfLines={1} style={{color:c.foreground,fontSize:uiSize(view.theme,14)}}>{tr("任务 · ","Task · ")+p.title}</Text>
+   </Pressable>)}
    {!term&&<View style={{flexDirection:"row",flexWrap:"wrap",gap:4,marginVertical:2}}>
-    {([["files",tr("资料库","Library"),"Files"],["pending",tr("待处理","Inbox"),"Clock3"]] as const).map(([id,label,icon])=>
-     <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:on&&section===id}} accessibilityLabel={title+" · "+label} onPress={()=>openFolderPage(refValue,id)} style={({pressed})=>({minHeight:view.layout.compact?44:32,paddingHorizontal:8,paddingVertical:4,borderRadius:8,flexDirection:"row",alignItems:"center",gap:6,backgroundColor:pressed||(on&&section===id)?v.soft:"transparent"})}>
+    {([["files",tr("资料库","Library"),"Files"],["pending",tr("任务","Tasks"),"ListChecks"]] as const).map(([id,label,icon])=>
+     <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:on&&section===id}} accessibilityLabel={title+" · "+label} onPress={()=>{forget(refValue.hostId);openFolderPage(refValue,id)}} style={({pressed})=>({minHeight:view.layout.compact?44:32,paddingHorizontal:8,paddingVertical:4,borderRadius:8,flexDirection:"row",alignItems:"center",gap:6,backgroundColor:pressed||(on&&section===id)?v.soft:"transparent"})}>
       <Icon name={icon} size={14} color={v.emphasis}/><Text style={{fontSize:uiSize(view.theme,13),color:v.ink}}>{label}</Text>
      </Pressable>)}
    </View>}
    {rows.slice(0,more?rows.length:6).map(a=><Thread key={a.key} view={view} agent={a}/>)}
-   {!rows.length&&<Text style={{color:c.foregroundMuted,fontSize:uiSize(view.theme,13),padding:9}}>{tr("还没有对话","No chats yet")}</Text>}
+   {!term&&!rows.length&&<Text style={{color:c.foregroundMuted,fontSize:uiSize(view.theme,13),padding:9}}>{tr("还没有对话","No chats yet")}</Text>}
    {rows.length>6&&<Pressable accessibilityRole="button" onPress={()=>show(!more)} style={{padding:9}}><Text style={{color:v.emphasis,fontSize:uiSize(view.theme,13)}}>{more?tr("收起","Collapse"):tr("更多对话","More chats")}</Text></Pressable>}
   </View>}
  </View>
@@ -138,7 +148,7 @@ export function Conversations(view:ViewProps){
  return <View style={{flex:1,paddingHorizontal:10}}>
   <View style={{flexDirection:"row",alignItems:"center",gap:9,minHeight:view.layout.compact?44:32,paddingHorizontal:11,borderRadius:8,backgroundColor:c.surface0,borderWidth:1,borderColor:c.border,marginVertical:5}}>
    <Icon name="Search" size={15} color={c.foregroundMuted}/>
-   <TextInput accessibilityLabel={tr("搜索文件夹和对话","Search folders and chats")} placeholder={tr("搜索文件夹和对话","Search folders and chats")} value={q} onChangeText={search} placeholderTextColor={c.foregroundMuted} style={{minHeight:view.layout.compact?44:32,minWidth:0,flex:1,fontSize:uiSize(view.theme,13),color:c.foreground,paddingVertical:5}}/>
+   <TextInput accessibilityLabel={tr("搜索对话、任务和文件","Search chats, tasks and files")} placeholder={tr("搜索对话、任务和文件","Search chats, tasks and files")} value={q} onChangeText={search} placeholderTextColor={c.foregroundMuted} style={{minHeight:view.layout.compact?44:32,minWidth:0,flex:1,fontSize:uiSize(view.theme,13),color:c.foreground,paddingVertical:5}}/>
    {!!q&&<Pressable accessibilityRole="button" accessibilityLabel={tr("清空搜索","Clear search")} style={{padding:10}} onPress={()=>search("")}><Icon name="X" size={16} color={c.foregroundMuted}/></Pressable>}
   </View>
   <View style={{flexDirection:"row",alignItems:"center",marginLeft:8,minHeight:view.layout.compact?44:32}}>

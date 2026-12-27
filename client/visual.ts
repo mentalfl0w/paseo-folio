@@ -8,15 +8,9 @@ export function palette(c: Colors) {
   const channels=/^rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/.exec(c.surface0);
   const light = rgb ? (parseInt(rgb.slice(0,2),16)*.2126+parseInt(rgb.slice(2,4),16)*.7152+parseInt(rgb.slice(4,6),16)*.0722)>155 : !!channels&&(+channels[1]*.2126 + +channels[2]*.7152 + +channels[3]*.0722)>155;
   return {
-    light,
-    accent: light?"#116451":"#8EDBC2", onAccent:light?"#FFFFFF":"#082F27",
-    soft:light?"#E6F2ED":"#70D7B61F", emphasis: light?"#105F4E":"#99E1CC",
-    radius: 16,
-    panel:{backgroundColor:c.surface0,borderRadius:16,borderWidth:1,borderColor:light?"#D9E4DF":c.border},
-    muted:light?"#50645F":c.foregroundMuted,
-    canvas: light?"#F4F7F5":c.surface1,
-    line: light?"#DCE6E4":c.border,
-    ink: light?"#183432":c.foreground,
+    light, accent:c.foreground,onAccent:c.surface0,soft:c.surface2,emphasis:c.foreground,
+    radius:10, panel:{backgroundColor:c.surface0,borderRadius:10,borderWidth:1,borderColor:c.border},
+    muted:c.foregroundMuted,canvas:c.surface0,line:c.border,ink:c.foreground,
     tint: c.surface2,
     solid: c.foreground, onSolid: c.surface0,
   };

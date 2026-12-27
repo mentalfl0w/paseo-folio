@@ -68,7 +68,7 @@ export function Search(props: Props) {
     );
   return (
     <View style={{ gap: 12, padding:18, borderRadius:14,borderWidth:1,borderColor:palette(props.theme.colors).line,backgroundColor:props.theme.colors.surface0 }}>
-      <ScrollView
+      {props.ids.length>1&&<ScrollView
         horizontal
         style={{ flexGrow: 0 }}
         contentContainerStyle={{ gap: 6 }}
@@ -82,7 +82,7 @@ export function Search(props: Props) {
             onPress={() => {forget(props.host.id);choose(i)}}
           />
         ))}
-      </ScrollView>
+      </ScrollView>}
       <Find key={id} {...props} id={id} />
     </View>
   );

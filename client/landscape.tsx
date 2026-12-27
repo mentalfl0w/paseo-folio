@@ -39,13 +39,16 @@ const night=art.replace(/%23([A-Fa-f0-9]{6})/g,(color,hex)=>"%23"+(({
 } as Record<string,string>)[hex]??hex));
 // Paseo 0.22.4 has no screen header option. Only blend the adjacent
 // desktop header on this route. Keep the host controls and drag region.
-const header=':has(> [data-testid="plugin-surface-body"] [data-testid="folio-writing-root"]) > :has([data-testid="plugin-surface-title"]):has([data-testid="plugin-surface-close"]):has(+ [data-testid="plugin-surface-body"])';
+const header=':has(> [data-testid="plugin-surface-body"] [data-testid="folio-writing-root"]) > :has([data-testid="plugin-surface-title"]):has(+ [data-testid="plugin-surface-body"])';
 const chrome=`
  ${header}{position:absolute!important;top:0;left:0;right:0;z-index:5;pointer-events:none!important}
  ${header},${header} :has([data-testid="plugin-surface-title"]){background:transparent!important;border-bottom-width:0!important;box-shadow:none!important}
  ${header} [data-testid="plugin-surface-title"]{display:none!important}
  ${header} :is(button,[role="button"],[data-testid="plugin-surface-close"]){pointer-events:auto!important}
 `;
+export function SectionChrome(){
+ return typeof document!=="undefined"?React.createElement("style",null,chrome.replaceAll("folio-writing-root","folio-section-root")):null;
+}
 export function Landscape({small,theme,folder}:{folder?:string;small:boolean;theme:PluginScreenProps["theme"]}){
  const v=palette(theme.colors);
  return <View style={{minHeight:small?100:148,justifyContent:"center",paddingHorizontal:small?4:10,gap:10}}>

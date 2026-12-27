@@ -11,8 +11,10 @@ import {catalogRpc} from "../shared/catalog";
 import type {Hit} from "../shared/search";
 import {documentTarget} from "./reader-target";
 import {reveal} from "./passage";
+import {Deliveries} from "./deliveries";
+import {records} from "./result-records";
 import {LaunchTask} from "./launch-task";
-type Props=Pick<PluginScreenProps,"theme"|"host"|"navigation">&{folder:string;focus:(active:boolean)=>void};
+type Props=Pick<PluginScreenProps,"theme"|"host"|"navigation">&{folder:string;term?:string;focus:(active:boolean)=>void};
 const row={flexDirection:"row" as const,alignItems:"center" as const,flexWrap:"wrap" as const,gap:8};
 function Session({folder,host,navigation,theme,id}:Props&{id:string}){
  const agent=useAgent(id);
@@ -45,7 +47,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
  const muted={...normal,fontSize:uiSize(theme,14),color:v.muted};
  const box={...normal,borderRadius:12,borderWidth:1,borderColor:v.line,backgroundColor:v.canvas,minHeight:46,padding:11};
  const action=(title:string,fn:()=>void,primary=false,label=title,disabled=false)=><Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={disabled||busy} onPress={fn}
- style={({pressed})=>({borderRadius:10,backgroundColor:primary?v.accent:pressed?v.tint:v.soft,minHeight:44,minWidth:44,alignItems:"center",justifyContent:"center",paddingHorizontal:14,paddingVertical:8,opacity:disabled||busy?.55:1,maxWidth:"100%"})}>
+ style={({pressed})=>({borderRadius:8,backgroundColor:primary?v.accent:pressed?v.tint:c.surface1,minHeight:38,minWidth:38,alignItems:"center",justifyContent:"center",paddingHorizontal:14,paddingVertical:8,opacity:disabled||busy?.55:1,maxWidth:"100%"})}>
  <Text style={{...normal,color:primary?v.onAccent:v.emphasis,fontWeight:"500"}}>{title}</Text></Pressable>;
  const status=(s:Plan["state"])=>s==="done"?tr("已完成","Done"):s==="on_hold"?tr("已暂停","Paused"):tr("进行中","In progress");
  const progress=(r:Plan)=>r.steps.filter(s=>s.done).length+" / "+r.steps.length;
@@ -103,17 +105,19 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
   const saved=await save({...current,state:"in_progress"});
   if(saved)stage({text,refs});
  }
+ const related=new Set(p?.materials.map(m=>m.path));
+ if(p)for(const r of records(w?.metadata??{}))if(r.origin==="writes"&&p.agents.includes(r.agent))related.add(r.path);
  const active=rows.filter(r=>r.state!=="done");
- const visible=all?rows:active.slice(0,4);
+ const visible=props.term?rows.filter(r=>[r.title,r.note,...r.steps.map(s=>s.title),...r.materials.map(m=>m.path)].some(t=>t?.toLocaleLowerCase().includes(props.term!))):all?rows:active.slice(0,props.term===undefined?3:rows.length);
  const remaining=p?.steps.filter(s=>!s.done).length;
  const done=!!p&&(p.state==="done"||p.steps.length>0&&!remaining);
  const dirty=!!p&&recovery?.id===p.id;
- return <View style={{gap:14,marginTop:22,paddingTop:18,borderTopWidth:1,borderColor:v.line}}>
+ return <View style={{gap:8,marginTop:12,paddingTop:12,borderTopWidth:1,borderColor:v.line}}>
   <View style={{...row,justifyContent:"space-between"}}>
    <Text style={{...normal,fontSize:uiSize(theme,19),fontWeight:"600"}}>{p?tr("任务详情","Task details"):tr("我的任务","My tasks")}</Text>
    <View style={row}>
-    {!p&&rows.length>visible.length&&action(tr("查看全部","View all"),()=>expand(true))}
-    {!p&&all&&action(tr("收起","Show less"),()=>expand(false))}
+    {!p&&!props.term&&rows.length>visible.length&&action(tr("查看全部","View all"),()=>expand(true))}
+    {!p&&!props.term&&all&&action(tr("收起","Show less"),()=>expand(false))}
     {p?action(tr("返回任务","Back to tasks"),close):!recovery&&action(tr("＋ 新建任务","＋ New task"),()=>enter(emptyPlan()))}
    </View>
   </View>
@@ -123,13 +127,13 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
    <Text style={muted}>{recovery.title}</Text>
    {action(tr("舍弃草稿","Discard draft"),()=>{try{localStorage.removeItem(scope)}catch{}recover(undefined)})}
   </View>}
-  {!p&&!visible.length&&!recovery&&<Text style={muted}>{tr("把需要多次跟进的工作放在这里，保留材料和下一步。","Keep files, steps and related chats together for ongoing work.")}</Text>}
-  {!p&&visible.map(r=><Pressable accessibilityRole="button" key={r.id} accessibilityLabel={r.title} disabled={!!recovery} onPress={()=>enter(r)} style={({pressed})=>({...row,borderWidth:1,borderColor:v.line,backgroundColor:pressed?v.soft:c.surface0,borderRadius:14,padding:16})}>
+  {!p&&!visible.length&&!recovery&&<Text style={muted}>{props.term?tr("没有匹配的任务","No matching tasks"):tr("把需要多次跟进的工作放在这里，保留材料和下一步。","Keep files, steps and related chats together for ongoing work.")}</Text>}
+  {!p&&visible.map(r=><Pressable accessibilityRole="button" key={r.id} accessibilityLabel={r.title} disabled={!!recovery} onPress={()=>enter(r)} style={({pressed})=>({...row,borderBottomWidth:1,borderColor:v.line,backgroundColor:pressed?v.soft:c.surface0,paddingVertical:10,paddingHorizontal:4})}>
     <Icon name={r.state==="done"?"Check":"ListChecks"} size={21} color={v.emphasis}/>
     <View style={{flex:1,minWidth:100,gap:5}}>
      <Text style={{...normal,fontWeight:"600"}}>{r.title}</Text>
      <Text numberOfLines={2} style={muted}>{r.steps.find(s=>!s.done)?.title||r.note||status(r.state)}</Text>
-     {!!r.steps.length&&<View style={{height:7,backgroundColor:v.line,borderRadius:5}}><View style={{height:7,borderRadius:5,width:(r.steps.filter(s=>s.done).length*100/r.steps.length+"%") as `${number}%`,backgroundColor:v.accent}}/></View>}
+     {!!r.steps.length&&<View style={{height:3,backgroundColor:v.line,borderRadius:5}}><View style={{height:3,borderRadius:5,width:(r.steps.filter(s=>s.done).length*100/r.steps.length+"%") as `${number}%`,backgroundColor:v.accent}}/></View>}
     </View>
     <Text style={muted}>{status(r.state)} {r.steps.length?progress(r):""}</Text>
     <Icon name="ChevronRight" size={18} color={v.emphasis}/>
@@ -179,6 +183,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
      {action(p.state==="done"?tr("重新打开","Reopen"):tr("完成任务","Mark done"),()=>edit({...p,state:p.state==="done"?"in_progress":"done"}),false,undefined,p.state!=="done"&&!!remaining)}
      {msg&&dirty&&action(tr("另存任务","Save as new"),()=>edit({...p,id:crypto.randomUUID(),updated:0}))}
     </View>
+    {!!related.size&&!dirty&&<Deliveries {...{folder,theme,host,navigation,related}} term=""/>}
     {p.agents.map(id=><Session key={id} id={id} {...props}/>)}
    </>}
    {draft&&<>

@@ -88,10 +88,11 @@ function PendingAgent({id,agent,theme,host,navigation}:Group&{agent:string}){
 export function Inbox(props:Props){
  const spaces=useWorkspaces({hosts:[props.host.id],where:w=>(!props.folder||props.folder===w.id)&&!w.background&&!w.archivingAt,orderBy:["lastPromptAt","desc"]});
  const [empty,set]=useState(false);
- return <View style={{gap:10}}>
+ return <View style={{gap:10,marginTop:24}}>
+  <Text style={{fontSize:uiSize(props.theme,17),fontWeight:"600",color:props.theme.colors.foreground}}>{tr("待审阅与对话提醒","Reviews and chat alerts")}</Text>
   <View style={{gap:10}} onLayout={e=>set(e.nativeEvent.layout.height<1)}>
    {spaces.map(s=><PendingSpace key={s.key} id={s.id} {...props}/>)}
   </View>
-  {empty&&<Text style={{textAlign:"center",color:props.theme.colors.foregroundMuted,padding:24}}>{props.term?tr("没有匹配的事项","No matching items"):tr("暂时没有待处理事项。在资料库的关联面板中可标记「稍后审阅」。","Your inbox is empty. Mark a file for review in the library.")}</Text>}
+  {empty&&<Text style={{textAlign:"center",color:props.theme.colors.foregroundMuted,padding:24}}>{props.term?tr("没有匹配的事项","No matching items"):tr("暂无待审阅文件或对话提醒。","No pending reviews or chat alerts.")}</Text>}
  </View>;
 }

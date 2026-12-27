@@ -16,9 +16,9 @@ import {handoffRefs} from "./launch";
 import {records} from "./result-records";
 import {manualRecords} from "../shared/manual-copy";
 
-type Props=Pick<PluginScreenProps,"theme"|"host"|"navigation">&{folder:string;term:string};
+type Props=Pick<PluginScreenProps,"theme"|"host"|"navigation">&{folder:string;term:string;related?:Set<string>};
 type Row=ReturnType<typeof deliveries>[number]&{current:string};
-export function Deliveries({folder,theme,host,navigation,term}:Props){
+export function Deliveries({folder,theme,host,navigation,term,related}:Props){
  const w=useWorkspace(folder),api=usePaseo(),layout=useWorkspaceLayout(folder),run=useRpc(reviewRpc);
  const stat=useRpc(inspectRpc);
  const {data,reload}=useCatalog(folder,w?.hostId===host.id?w.directory:null);
@@ -29,7 +29,7 @@ export function Deliveries({folder,theme,host,navigation,term}:Props){
  const [limit,more]=useState(5),[filter,only]=useState(false);
  const lock=useRef(false),live=useRef(true),generation=useRef(0);
  const latest=useRef(checks);latest.current=checks;
- const rows=deliveries(w?.metadata??{}).map(r=>({...r,current:locate(data,r.path)}));
+ const rows=deliveries(w?.metadata??{}).filter(r=>!related||related.has(r.path)).map(r=>({...r,current:locate(data,r.path)}));
  const signature=JSON.stringify([folder,w?.directory,rows.map(r=>[r.path,r.current,r.at])]);
  useEffect(()=>{live.current=true;return ()=>{live.current=false}},[]);
  useEffect(()=>{
@@ -74,10 +74,10 @@ export function Deliveries({folder,theme,host,navigation,term}:Props){
  const space=w;
  const selected=new Set(rows.map(r=>r.current));
  const recent=new Set([...records(w.metadata).filter(r=>r.origin==="writes"),...manualRecords(w.metadata)].map(r=>locate(data,r.path)));
- const choices=data?.paths.filter(path=>readablePath.safeParse(path).success&&!selected.has(path)&&path.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>Number(recent.has(b))-Number(recent.has(a)))??[];
+ const choices=data?.paths.filter(path=>(!related||related.has(path))&&readablePath.safeParse(path).success&&!selected.has(path)&&path.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>Number(recent.has(b))-Number(recent.has(a)))??[];
  const c=theme.colors,v=palette(c),style={fontSize:uiSize(theme,15),lineHeight:leading(theme,23),color:c.foreground};
  const bar={flexDirection:"row" as const,flexWrap:"wrap" as const,alignItems:"center" as const,gap:8};
- const button=(title:string,fn:()=>void,label=title,primary=false)=><Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={fn} style={{maxWidth:"100%",minHeight:44,justifyContent:"center",backgroundColor:primary?v.accent:v.soft,borderRadius:10,padding:10,opacity:busy?.6:1}}><Text style={{...style,color:primary?v.onAccent:v.emphasis}}>{title}</Text></Pressable>;
+ const button=(title:string,fn:()=>void,label=title,primary=false)=><Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={fn} style={{maxWidth:"100%",minHeight:38,justifyContent:"center",backgroundColor:primary?v.accent:c.surface1,borderRadius:8,paddingHorizontal:12,paddingVertical:7,opacity:busy?.6:1}}><Text style={{...style,color:primary?v.onAccent:v.emphasis}}>{title}</Text></Pressable>;
  async function act(fn:()=>Promise<void>){
   if(lock.current)return;
   generation.current++;lock.current=true;wait(true);say("");
@@ -146,10 +146,12 @@ export function Deliveries({folder,theme,host,navigation,term}:Props){
    <Text style={style}>{!data?data===null?tr("无法读取目录","Cannot read directory"):tr("正在读取…","Loading…"):!choices.length?tr("没有匹配的文件","No matching files"):choices.length>10?tr("仅显示前 10 份，可输入文件名筛选","First 10 files shown. Filter by name."):tr("选择文件即可收录","Select a file to track")}</Text>
   </>}
   {!!msg&&<Text accessibilityLiveRegion="polite" style={style}>{msg}</Text>}
+  {!rows.length&&!show&&<Text style={{...style,color:v.muted}}>{tr("收录文件后，可以在这里比较修订并确认版本。","Track a file to compare revisions and approve a version.")}</Text>}
+  {!!term&&!filter&&!!rows.length&&!shown.length&&<Text style={style}>{tr("没有匹配的成果","No matching deliverables")}</Text>}
   {filter&&!shown.length&&<Text style={style}>{tr("没有匹配的待处理文件","No pending files")}</Text>}
   {shown.map(r=>{
    const path=r.current,file=checks.get(path),p=preview?.path===path?preview.file:null;
-   return <View key={r.path} style={{gap:12,padding:14,backgroundColor:v.canvas,borderRadius:12}}>
+   return <View key={r.path} style={{gap:10,paddingVertical:14,borderTopWidth:1,borderColor:v.line}}>
     <Text style={{...style,fontWeight:"600"}}>{path}</Text>
     <Text accessibilityLiveRegion="polite" style={{...style,color:priority(r)?v.emphasis:c.foreground}}>{reviewLabel(file,r.review)}{r.review?" · "+new Date(r.review.at).toLocaleString(tr("zh-CN","en-US")):""}</Text>
     <View style={bar}>
@@ -163,10 +165,10 @@ export function Deliveries({folder,theme,host,navigation,term}:Props){
     </View>
     {p&&<View style={{gap:10}}>
      <Text style={{...style,fontWeight:"600"}}>{p.expired?tr("对比副本已过期，请核对原件","Comparison expired. Check the original."):p.changes?tr("与上次确认或收录时相比 · ","Since last review · ")+p.changes.length+tr(" 处差异"," changes"):r.review?tr("与对比版本内容一致","Same content as the saved version"):tr("首次审阅 · 当前内容","First review · Current content")}</Text>
-     {p.changes?.slice(0,limit).map((x,i)=><View key={i} style={{gap:6,padding:12,borderRadius:8,backgroundColor:v.canvas}}>
+     {p.changes?.slice(0,limit).map((x,i)=><View key={i} style={{gap:8,padding:14,borderRadius:8,backgroundColor:c.surface1}}>
       <Text style={{...style,fontWeight:"600"}}>{place(x.after?.location??x.before?.location??"")} · {x.before?x.after?tr("修改","Edited"):tr("删除","Deleted"):tr("新增","Added")}</Text>
-      {x.before&&<Text selectable style={style}>{tr("原文","Before")} · {x.before.text}</Text>}
-      {x.after&&<Text selectable style={style}>{tr("现文","After")} · {x.after.text}</Text>}
+      {x.before&&<Text selectable style={{...style,borderLeftWidth:3,paddingLeft:10,borderColor:c.statusDanger}}>{tr("原文","Before")} · {x.before.text}</Text>}
+      {x.after&&<Text selectable style={{...style,borderLeftWidth:3,paddingLeft:10,borderColor:c.statusSuccess}}>{tr("现文","After")} · {x.after.text}</Text>}
      </View>)}
      {(p.changes?.length??0)>limit&&button(tr("查看更多差异","More changes"),()=>more(limit+5))}
      {p.changes?.length===0&&<Text style={style}>{tr("文件字节已改变，未发现可展示的正文差异。","File bytes changed. No visible text differences.")}</Text>}

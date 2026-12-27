@@ -1,4 +1,5 @@
 import {tr} from "./lang";
+import {deliveries,deliveryKey} from "../shared/deliveries";
 import {Deliveries} from "./deliveries";
 import {documentTarget} from "./reader-target";
 import {uiSize,leading} from "./visual";
@@ -283,7 +284,7 @@ export function Results(props: Base & { folder?:string;term: string;find?:()=>vo
   return (
     <View>
       {props.folder&&<Deliveries key={JSON.stringify([props.host.id,props.folder])} {...props} folder={props.folder}/>}
-      {!spaces.length && <View style={{padding:26,alignItems:"center",gap:11,borderRadius:14,backgroundColor:props.theme.colors.surface1}}>
+      {!spaces.length && !props.folder && <View style={{padding:26,alignItems:"center",gap:11,borderRadius:14,backgroundColor:props.theme.colors.surface1}}>
         <Icon name="Files" size={28} color={palette(props.theme.colors).emphasis}/>
         <Text style={{color:props.theme.colors.foreground,fontSize:uiSize(props.theme,16),fontWeight:"600"}}>{props.term?tr("没有匹配的文件","No matching files"):tr("暂无任务自动记录","No recorded outputs yet")}</Text>
         <Text style={{color:props.theme.colors.foregroundMuted,fontSize:uiSize(props.theme,14),lineHeight:leading(props.theme,22),textAlign:"center"}}>{props.term?tr("换个关键词，或在工作文件夹中查找。","Try another keyword or search the workspace."):tr("生成的文档和另存的副本会出现在这里。","Generated files and saved copies will appear here.")}</Text>
@@ -592,7 +593,7 @@ function ObserveRecent({id,report}:{id:string;report:(id:string,rows:RecentEntry
  React.useEffect(()=>{
    if(!metadata){report(id,[]);return;}
    const old=new Set(revisionChains(metadata).flatMap(chain=>chain.slice(0,-1).map(r=>r.field)));
-   report(id,[...records(metadata),...manualRecords(metadata)].map(r=>({workspace:id,name,path:r.path,at:r.at,field:r.field,old:old.has(r.field)})));
+   report(id,[...records(metadata),...manualRecords(metadata),...deliveries(metadata).map(r=>({...r,field:deliveryKey(r.path)}))].map(r=>({workspace:id,name,path:r.path,at:r.at,field:r.field,old:old.has(r.field)})));
  },[metadata,name,id,report]);
  return null;
 }
