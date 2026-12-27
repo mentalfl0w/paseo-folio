@@ -17,7 +17,7 @@ const root = await mkdtemp(join(tmpdir(), "folio-web-"));
 const demo = join(root, "Demo");
 await mkdir(demo);
 const sample=join(demo,"Notes.md");
-await writeFile(sample,"# Delivery\n\nPlease confirm the schedule.\n");
+await writeFile(sample,"# Delivery\n\nPlease confirm the schedule.\n\nNotify the team.\n");
 const origin = "https://app.paseo.sh";
 const providers = Object.fromEntries(["claude","codex","copilot","opencode","pi","omp"].map(id=>[id,{enabled:false}]));
 await writeFile(join(root,"config.json"),JSON.stringify({
@@ -126,9 +126,12 @@ try {
   await text("收录文件").click();
   await label("收录 Notes.md").click();
   await text("已收录，并在主机保存了对比版本。").waitFor();
-  await writeFile(sample,"# Delivery\n\nUpdated schedule.\n");
+  await writeFile(sample,"# Delivery\n\nUpdated schedule.\n\nNotify the team.\n");
   await label("审阅 Notes.md").click();
-  await page.getByText(/现文 · Updated schedule/).last().waitFor();
+  await text("修改后").waitFor();
+  await text("Notify the team.").waitFor();
+  assert.equal(await text("第 3 行 · 修改").count(),0);
+  await page.getByText(/Updated schedule/).last().waitFor();
   assert.equal(await label("移出 Notes.md").isVisible(),false);
   await label("更多操作 Notes.md").click();
   await label("移出 Notes.md").click();

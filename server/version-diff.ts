@@ -22,11 +22,32 @@ function retained(a:Item,b:Item){
 export function align(left:Item[],right:Item[],sheet=false){
   const changes:Change[]=[];
   const matches=(a:Item,b:Item)=>sheet?a.location===b.location:a.text===b.text;
-  let i=0,j=0;
+  // Only unchanged text can frame an edit. Consecutive edits share their
+  // surroundings, even if a reviewer visits one edit at a time.
+  let i=0,j=0,run=0,unchanged=0,previousStart=0;
+  function frame(){
+    if(sheet||run===changes.length)return;
+    const context={start:run,leading:"",trailing:""};
+    const previous:string[]=[],next:string[]=[];
+    for(let k=unchanged-1;k>=previousStart&&previous.length<2;k--){
+      const text=right[k].text.trim();
+      if(text)previous.unshift(text.slice(-550));
+    }
+    for(let k=j,l=i;k<right.length&&l<left.length&&next.length<2;k++,l++){
+      if(right[k].text!==left[l].text)break;
+      const text=right[k].text.trim();
+      if(text)next.push(text.slice(0,550));
+    }
+    const a=Array.from(previous.join("\n")),b=Array.from(next.join("\n"));
+    context.leading=(a.length>260?"…":"")+a.slice(-260).join("");
+    context.trailing=b.slice(0,260).join("")+(b.length>260?"…":"");
+    previousStart=j;
+    for(;run<changes.length;run++)changes[run].context=context;
+  }
   while(i<left.length||j<right.length){
     let a:Item|undefined=left[i],b:Item|undefined=right[j];
-    if(a&&b&&matches(a,b)&&a.text===b.text){i++;j++;continue}
-    if(changes.length===60)return {changes,partial:true};
+    if(a&&b&&matches(a,b)&&a.text===b.text){frame();i++;j++;unchanged=j;continue}
+    if(changes.length===60){frame();return {changes,partial:true}}
     if(a&&b&&!matches(a,b)){
       // A newly inserted paragraph may precede an edited (not identical)
       // paragraph. Prefer a strong adjacent match to a positional replacement.
@@ -41,6 +62,7 @@ export function align(left:Item[],right:Item[],sheet=false){
     if(a)i++;
     if(b)j++;
   }
+  frame();
   return {changes,partial:false};
 }
 

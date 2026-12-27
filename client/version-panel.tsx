@@ -73,7 +73,7 @@ function Compare({workspace,theme,chain,open,compact}:Props){
      <Text style={{fontSize:uiSize(theme,14),fontWeight:"600",color:v.ink,flexGrow:1}}>{tr("第","v")}{index+1} {tr("版 → 第","→ v")}{last+1} {tr("版","version")}{change?"　"+(page+1)+" / "+result.changes.length:""}</Text>
      {result.changes.length>1&&<>{button(tr("上一处","Previous"),()=>go(page-1),false,!page)}{button(tr("下一处","Next"),()=>go(page+1),true,page>=result.changes.length-1)}</>}
     </View>
-    {change?<ChangeView {...{change,theme}}/>:
+    {change?<ChangeView markdown={/\.md$/i.test(current.path)} {...{change,theme}}/>:
       <Text style={{fontSize:uiSize(theme,14),color:v.ink}}>{result.identical?tr("两份文件完全相同。","Files are identical."):tr("已读取的内容中没有发现文字变化。","No text changes found in extracted content.")}</Text>}
     {canReview&&<View style={row}>
       <Text style={{...muted,flexGrow:1}}>{tr("选择要保留的改动，另存为新文件","Select edits to keep and save a new file")}</Text>

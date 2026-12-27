@@ -1,4 +1,5 @@
-import {place,sampleLabel} from "./lang";
+import {ChangeView} from "./change-view";
+import {sampleLabel} from "./lang";
 import {tr} from "./lang";
 import React,{useState,useEffect,useRef} from "react";
 import {Pressable,Text,View} from "react-native";
@@ -202,11 +203,10 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
     </Modal.Content></Modal>}
     {p&&<View style={{gap:20}}>
      <Text style={{...style,fontWeight:"600"}}>{p.expired?tr("对比副本已过期，请核对原件","Comparison expired. Check the original."):p.changes?tr("与上次确认或收录时相比 · ","Since last review · ")+p.changes.length+tr(" 处差异",p.changes.length===1?" change":" changes"):r.review?tr("与对比版本内容一致","Same content as the saved version"):tr("首次审阅 · 当前内容","First review · Current content")}</Text>
-     {p.changes?.slice(0,limit).map((x,i)=><View key={i} style={{gap:15,padding:18,borderRadius:8,backgroundColor:c.surface1}}>
-      <Text style={{...style,fontWeight:"600"}}>{place(x.after?.location??x.before?.location??"")} · {x.before?x.after?tr("修改","Edited"):tr("删除","Deleted"):tr("新增","Added")}</Text>
-      {x.before&&<Text selectable style={{...style,borderLeftWidth:3,paddingLeft:10,borderColor:c.statusDanger}}>{tr("原文","Before")} · {x.before.text}</Text>}
-      {x.after&&<Text selectable style={{...style,borderLeftWidth:3,paddingLeft:10,borderColor:c.statusSuccess}}>{tr("现文","After")} · {x.after.text}</Text>}
-     </View>)}
+     {p.changes?.slice(0,limit).map((change,i,shown)=>
+       <ChangeView key={i} markdown={/\.md$/i.test(path)} change={change} theme={theme}
+         first={!change.context||change.context.start===i}
+         last={change.context?.start!==shown[i+1]?.context?.start}/>)}
      {(p.changes?.length??0)>limit&&button(tr("查看更多差异","More changes"),()=>more(limit+5))}
      {p.changes?.length===0&&<Text style={style}>{tr("文件字节已改变，未发现可展示的正文差异。","File bytes changed. No visible text differences.")}</Text>}
      {!p.changes?.length&&p.sample?.map((s,i)=><Text key={i} selectable style={style}>{sampleLabel(s)}</Text>)}

@@ -1,4 +1,4 @@
-import {tr} from "./lang";
+import {tr,place} from "./lang";
 import {uiSize,leading} from "./visual";
 import React from "react";
 import {Text,View} from "react-native";
@@ -23,15 +23,30 @@ function Highlight({text,other,theme,after}:{text:string;other:string;theme:Them
    {a.slice(0,i).join("")}<Text style={mark}>{a.slice(i,a.length-n).join("")}</Text>{a.slice(a.length-n).join("")||(!a.length?tr("（空白）","(empty)"):"")}
  </Text>;
 }
-export function ChangeView({change,theme}:{change:Change;theme:Theme}){
- const c=theme.colors,v=palette(c),muted={fontSize:uiSize(theme,12),lineHeight:leading(theme,18)};
+export function ChangeView({change,theme,markdown=false,first=true,last=true}:{change:Change;theme:Theme;markdown?:boolean;first?:boolean;last?:boolean}){
+ const c=theme.colors,v=palette(c),context=change.context;
+ const prose={fontSize:uiSize(theme,14),lineHeight:leading(theme,24),color:v.muted};
+ const surrounding=(text:string)=><View style={{gap:7}}>
+   {text.split("\n").map((line,index)=>{
+     const heading=markdown&&/^#{1,6}\s+(.+)/.exec(line);
+     return <Text key={index} selectable style={heading?{...prose,fontWeight:"600",color:v.ink}:prose}>
+       {heading?heading[1]:markdown?line.replace(/^[-*+]\s+/,"• "):line}
+     </Text>
+   })}
+ </View>;
  const side=(after:boolean)=>{
-   const block=after?change?.after:change?.before,other=after?change?.before:change?.after;
+   const block=after?change.after:change.before,other=after?change.before:change.after;
    if(!block)return null;
-   return <View style={{gap:5,padding:11,flex:1,minWidth:190,backgroundColor:after?v.soft:c.surface1,borderRadius:9}}>
-    <Text style={{...muted,color:after?v.emphasis:c.foregroundMuted}}>{after?tr("修改后","After"):tr("修改前","Before")}　{block.location}</Text>
+   const label=after?(other?tr("修改后","After"):tr("新增","Added")):(other?tr("修改前","Before"):tr("删除","Deleted"));
+   const location=/^(?:第 \d+ (行|段)|正文 \d+( · 标题)?)$/u.test(block.location)?"":place(block.location);
+   return <View style={{gap:5,paddingLeft:14,borderLeftWidth:3,borderColor:after?c.statusSuccess:c.statusDanger}}>
+    <Text style={{fontSize:uiSize(theme,13),fontWeight:"600",color:v.ink}}>{label}{location?" · "+location:""}</Text>
     <Highlight text={block.text} other={other?.text||""} after={after} theme={theme}/>
    </View>;
  };
- return <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"stretch",gap:8}}>{side(false)}{side(true)}</View>
+ return <View style={{gap:16,paddingVertical:6}}>
+   {first&&!!context?.leading&&surrounding(context.leading)}
+   {side(false)}{side(true)}
+   {last&&!!context?.trailing&&surrounding(context.trailing)}
+ </View>
 }

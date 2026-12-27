@@ -45,3 +45,11 @@ assert.equal(align([],items(Array(61).fill("x"))).partial,true);
   console.log("PASS changes after 130 lines and missing file");
  } finally {await fs.rm(root,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const framed=align(items(["A","B","C","D","E","F"]),items(["A","b","c","D","e","F"])).changes;
+assert.deepEqual(framed[0].context,{start:0,leading:"A",trailing:"D"});
+assert.deepEqual(framed[1].context,framed[0].context);
+assert.deepEqual(framed[2].context,{start:2,leading:"D",trailing:"F"});
+assert.deepEqual(align(items(["A"]),items(["B","A"])).changes[0].context,{start:0,leading:"",trailing:"A"});
+assert.deepEqual(align(items(["A","B"]),items(["A"])).changes[0].context,{start:0,leading:"A",trailing:""});
+assert.equal(align(items(["A"]),items(["B"]),true).changes[0].context,undefined);
