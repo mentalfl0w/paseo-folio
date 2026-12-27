@@ -29,3 +29,15 @@ jobs:
       - run: bun install
       - run: npm run prepublishOnly
       - run: bun run build
+  paseo-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm install --prefix "$RUNNER_TEMP/paseo" --no-audit --no-fund --legacy-peer-deps @getpaseo/cli@0.22.4 playwright@1.58.2
+      - run: node scripts/test-paseo.mjs "$RUNNER_TEMP/paseo"
