@@ -1,3 +1,4 @@
+import {NativeReview} from "./native-review";
 import {addQuote,attachmentKey,draftId} from "./drafts";
 import {palette} from "./visual";
 import {tr} from "./lang";
@@ -277,6 +278,10 @@ function Reader({
     openEdit(mode==="review");openFree(mode==="free");choose("");setMenu(false);expand(false);
   };
   const review=useInlineReview({workspaceId,theme,file,host},html,bytes);
+  const [native,track]=useState<string|null>(null);
+  const canTrack=layout.platform==="web"&&relative&&/\.docx$/.test(relative)&&!!html;
+  if(native!==null&&bytes&&relative&&canTrack)return <NativeReview key={relative} {...{theme,host,workspaceId,tab,bytes,html}} source={relative} selection={native} exit={()=>track(null)}
+    open={path=>{api.open(documentTarget(path),{placement:{type:"focused"}});track(null);choose("")}}/>;
   if(review.panel)return review.panel;
   if ((edit || free || proposal) && bytes)
     return <WordEditor switchMode={proposal?undefined:switchMode} {...{file,theme,workspaceId,host,tab,navigation}} bytes={bytes} proposals={proposal||[]} free={free&&!proposal} key={proposal?JSON.stringify(proposal):free?"free":"manual"} exit={()=>{
@@ -312,6 +317,7 @@ function Reader({
             },
             expanded,
           )}
+        {canTrack&&action(tr("Word 修订","Word revisions"),()=>{track("");setMenu(false)})}
         {layout.platform==="web"&&review.trigger}
         {layout.compact
           ? action(tr("关闭预览","Close preview"), () => api.close(tab.id))
@@ -449,6 +455,7 @@ function Reader({
             <Text style={{ flex: 1, color: c.foregroundMuted, fontSize:uiSize(theme,12) }}>
               {notice || quote.length + tr(" 字符"," characters")}
             </Text>
+            {canTrack&&quote.length<=1500&&!/[\r\n]/.test(quote)&&action(tr("修订选文","Revise selection"),()=>track(quote))}
             {chats.length>1&&<View style={{width:"100%",gap:4}}>
               <Text style={{color:c.foreground,fontSize:uiSize(theme,14)}}>{tr("选择对话","Choose chat")}</Text>
               <ScrollView style={{maxHeight:120}}>{chats.map(t=><Pressable accessibilityRole="button" key={t.tabId} accessibilityState={{selected:t.id===agentId}} onPress={()=>to(t.id)} style={{minHeight:44,justifyContent:"center"}}>

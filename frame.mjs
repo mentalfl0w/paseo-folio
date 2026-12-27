@@ -1,3 +1,4 @@
+import {connectNative} from "./native-frame.mjs";
 import {wordRevisions} from "./word-revisions.mjs";
 import {citations} from "./shared/citations";
 function linkSources(send){
@@ -89,6 +90,7 @@ async function show() {
     document.addEventListener("mouseup", capture);
     document.addEventListener("keyup", capture);
     document.addEventListener("touchend", () => setTimeout(capture, 200));
+    connectNative(paper);
     connectReview(wordRevisions(paper));
     linkSources(send);
     status.remove();
