@@ -1,7 +1,8 @@
 import {place,sampleLabel} from "./lang";
 import {tr} from "./lang";
 import React,{useState,useEffect,useRef} from "react";
-import {Pressable,Text,View,TextInput} from "react-native";
+import {Pressable,Text,View} from "react-native";
+import {Icon,Modal,TextInput} from "@getpaseo/plugin/client/ui";
 import {useRpc,useWorkspace,useWorkspaceLayout,usePaseo,type PluginScreenProps} from "@getpaseo/plugin/client";
 import {inspectRpc} from "../shared/archive";
 import {changedFiles,reviewRpc,reviewLabel as rawLabel,type Report} from "../shared/review";
@@ -26,6 +27,7 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
  const [checks,set]=useState(new Map<string,Report>());
  const [preview,view]=useState<{path:string;file:Report}>();
  const [draft,start]=useState<{path:string;version:string;text:string;dir:string}>();
+ const [menu,setMenu]=useState<{path?:string}>();
  const [removal,confirmRemoval]=useState("");
  const [limit,more]=useState(5),[filter,only]=useState(false);
  const lock=useRef(false),live=useRef(true),generation=useRef(0);
@@ -78,7 +80,7 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
  const choices=data?.paths.filter(path=>(!related||related.has(path))&&readablePath.safeParse(path).success&&!selected.has(path)&&path.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>Number(recent.has(b))-Number(recent.has(a)))??[];
  const c=theme.colors,v=palette(c),style={fontSize:uiSize(theme,15),lineHeight:leading(theme,23),color:c.foreground};
  const bar={flexDirection:"row" as const,flexWrap:"wrap" as const,alignItems:"center" as const,gap:8};
- const button=(title:string,fn:()=>void,label=title,primary=false)=><Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={fn} style={{maxWidth:"100%",minHeight:38,justifyContent:"center",backgroundColor:primary?v.accent:c.surface1,borderRadius:8,paddingHorizontal:12,paddingVertical:7,opacity:busy?.6:1}}><Text style={{...style,color:primary?v.onAccent:v.emphasis}}>{title}</Text></Pressable>;
+ const button=(title:string,fn:()=>void,label=title,primary=false)=><Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={fn} style={{maxWidth:"100%",minHeight:42,justifyContent:"center",backgroundColor:primary?v.accent:c.surface1,borderRadius:8,paddingHorizontal:12,paddingVertical:7,opacity:busy?.6:1}}><Text style={{...style,color:primary?v.onAccent:v.emphasis}}>{title}</Text></Pressable>;
  async function act(fn:()=>Promise<void>){
   if(lock.current)return;
   generation.current++;lock.current=true;wait(true);say("");
@@ -129,15 +131,28 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
   return file?.status==="ready"&&r.review?.version===file.version&&r.review?.decision==="approved"?1:0;
  };
  const shown=rows.filter(r=>r.current.toLowerCase().includes(term)&&(!filter||!priority(r))).sort((a,b)=>priority(a)-priority(b));
- return <View style={{...v.panel,gap:18,marginBottom:20,padding:related?0:18,borderWidth:related?0:1}}>
-  <View style={bar}>
-   <Text style={{...style,fontSize:uiSize(theme,18),color:v.ink,fontWeight:"600"}}>{tr("成果审阅","Review deliverables")} · {rows.length}</Text>
+ const options=(label:string,path?:string)=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{expanded:!!menu&&menu.path===path}}
+    disabled={busy} onPress={()=>{confirmRemoval("");setMenu({path})}}
+    style={({pressed})=>({minHeight:44,minWidth:44,justifyContent:"center",alignItems:"center",borderRadius:8,backgroundColor:pressed?c.surface2:"transparent"})}>
+   <Icon name={path?"Ellipsis":"SlidersHorizontal"} size={path?20:17} color={c.foreground}/>
+ </Pressable>;
+ const close=()=>setMenu(undefined);
+ return <View style={{gap:16,marginBottom:24,paddingTop:related?22:12,borderTopWidth:related?1:0,borderColor:v.line}}>
+  <View style={{...bar,justifyContent:"space-between"}}>
+   <Text accessibilityRole="header" style={{...style,fontSize:uiSize(theme,18),lineHeight:leading(theme,26),color:v.ink,fontWeight:"600"}}>{tr("成果审阅","Review deliverables")} · {rows.length}</Text>
+   <View style={bar}>
+    {filter&&button(tr("显示全部","Show all"),()=>only(false))}
+    {(!related||!rows.length||show)&&button(show?tr("收起文件","Hide files"):tr("收录文件","Track file"),()=>{if(!show)reload();toggle(!show);say("")})}
+    {!!rows.length&&options(tr("审阅选项","Review options"))}
+   </View>
   </View>
-  <View style={bar}>
-   {button(show?tr("收起文件","Hide files"):tr("收录文件","Track file"),()=>{if(!show)reload();toggle(!show);say("")})}
-   {!!rows.length&&button(tr("核对文件","Check files"),check)}
-   {!!rows.length&&button(filter?tr("显示全部","Show all"):tr("只看待处理","Pending only"),()=>only(!filter))}
-  </View>
+  {menu&&!menu.path&&<Modal open title={tr("审阅选项","Review options")} onOpenChange={value=>{if(!value)close()}}>
+   <Modal.Content>
+    {related&&!show&&button(tr("收录文件","Track file"),()=>{close();reload();toggle(true);say("")})}
+    {button(tr("核对文件","Check files"),()=>{close();check()})}
+    {button(filter?tr("显示全部","Show all"):tr("只看待处理","Pending only"),()=>{close();only(!filter)})}
+   </Modal.Content>
+  </Modal>}
   {!show&&choices.some(path=>recent.has(path))&&<View style={bar}>
    <Text style={style}>{tr("从任务记录收录并保存对比版本","Track task outputs and save a comparison copy")}</Text>
    {choices.filter(path=>recent.has(path)&&path.toLowerCase().includes(term)).slice(0,3).map(path=>button(path,()=>collect(path),tr("收录 ","Track ")+path))}
@@ -154,24 +169,38 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
   {filter&&!shown.length&&<Text style={style}>{tr("没有匹配的待处理文件","No pending files")}</Text>}
   {shown.map(r=>{
    const path=r.current,file=checks.get(path),p=preview?.path===path?preview.file:null;
-   return <View key={r.path} style={{gap:15,paddingVertical:20,borderTopWidth:1,borderColor:v.line}}>
-    <Text selectable style={{...style,fontSize:uiSize(theme,17),fontWeight:"600"}}>{path}</Text>
-    <Text accessibilityLiveRegion="polite" style={{...style,color:priority(r)?v.emphasis:c.foreground}}>{reviewLabel(file,r.review)}{r.review?" · "+new Date(r.review.at).toLocaleString(tr("zh-CN","en-US")):""}</Text>
-    <View style={bar}>
-     {button(p?tr("收起对比","Hide comparison"):tr("对比与审阅","Compare and review"),()=>{confirmRemoval("");p?view(undefined):inspect(r,"preview")},p?tr("收起对比","Hide comparison"):tr("审阅 ","Review ")+path,!p&&!priority(r))}
-     {file?.status==="ready"&&button(tr("打开原件","Open original"),()=>open(path),tr("打开成果 ","Open output ")+path)}
+   return <View key={r.path} style={{gap:20,paddingVertical:18,borderTopWidth:1,borderColor:v.line}}>
+    <View style={{...bar,gap:14}}>
+     <View style={{flexGrow:1,flexShrink:1,flexBasis:260,gap:4}}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr("打开成果 ","Open output ")+path} disabled={file?.status!=="ready"} onPress={()=>open(path)} style={{...bar,flexWrap:"nowrap",minHeight:40}}>
+       <Icon name="FileText" size={18} color={v.muted}/>
+       <Text style={{...style,flexShrink:1,fontWeight:"600",fontSize:uiSize(theme,16)}}>{path}</Text>
+       {file?.status==="ready"&&<Icon name="ArrowUpRight" size={15} color={v.muted}/>}
+      </Pressable>
+      <Text accessibilityLiveRegion="polite" style={{...style,fontSize:uiSize(theme,13),color:v.muted}}>{reviewLabel(file,r.review)}{r.review?" · "+new Date(r.review.at).toLocaleString(tr("zh-CN","en-US")):""}</Text>
+     </View>
+     <View style={bar}>
+      {button(p?tr("收起对比","Hide comparison"):tr("对比与审阅","Compare and review"),()=>{confirmRemoval("");p?view(undefined):inspect(r,"preview")},p?tr("收起对比","Hide comparison"):tr("审阅 ","Review ")+path,!p&&!priority(r))}
+      {options(tr("更多操作 ","More actions ")+path,path)}
+     </View>
+    </View>
+    {menu?.path===path&&<Modal open title={tr("文件操作","File actions")} onOpenChange={value=>{if(!value)close()}}>
+     <Modal.Content>
+     <Text selectable style={style}>{path}</Text>
+     {file?.status==="ready"&&button(tr("打开原件","Open original"),()=>{close();open(path)})}
      {file?.version&&file.status==="ready"&&button(tr("继续处理","Continue"),()=>{
+       close();
        if(draft){say(tr("请先关闭当前草稿。","Close the current draft first."));return}
        start({path,dir:space.directory!,version:file.version!,text:tr("请先检查所选文件，保留原件，将修改结果另存为新文件。\n修改要求：","Check the selected file first. Keep the original and save edits as a separate copy. Requested changes:")});
       },tr("继续处理 ","Continue ")+path)}
-     {p&&button(tr("移出","Remove"),()=>confirmRemoval(path),tr("移出 ","Remove ")+path)}
-    </View>
-    {p&&removal===path&&<View style={bar}>
+     {removal!==path&&button(tr("移出","Remove"),()=>confirmRemoval(path),tr("移出 ","Remove ")+path)}
+    {removal===path&&<View style={bar}>
      <Text style={style}>{tr("移出后保留原件和历史版本。","The original and version history will be kept.")}</Text>
-     {button(tr("取消","Cancel"),()=>confirmRemoval(""))}
-     {button(tr("确认移出","Confirm removal"),()=>void act(async()=>{await api.workspaces.ref(space.ref).setMetadata({[deliveryKey(r.path)]:null});confirmRemoval("");view(undefined);say(tr("已移出，原件和历史版本保留。","Removed. Original and history preserved."))}))}
+     {button(tr("取消","Cancel"),()=>{confirmRemoval("");close()})}
+     {button(tr("确认移出","Confirm removal"),()=>void act(async()=>{close();await api.workspaces.ref(space.ref).setMetadata({[deliveryKey(r.path)]:null});confirmRemoval("");view(undefined);say(tr("已移出，原件和历史版本保留。","Removed. Original and history preserved."))}))}
     </View>}
-    {p&&<View style={{gap:16}}>
+    </Modal.Content></Modal>}
+    {p&&<View style={{gap:20}}>
      <Text style={{...style,fontWeight:"600"}}>{p.expired?tr("对比副本已过期，请核对原件","Comparison expired. Check the original."):p.changes?tr("与上次确认或收录时相比 · ","Since last review · ")+p.changes.length+tr(" 处差异"," changes"):r.review?tr("与对比版本内容一致","Same content as the saved version"):tr("首次审阅 · 当前内容","First review · Current content")}</Text>
      {p.changes?.slice(0,limit).map((x,i)=><View key={i} style={{gap:15,padding:18,borderRadius:8,backgroundColor:c.surface1}}>
       <Text style={{...style,fontWeight:"600"}}>{place(x.after?.location??x.before?.location??"")} · {x.before?x.after?tr("修改","Edited"):tr("删除","Deleted"):tr("新增","Added")}</Text>
@@ -181,7 +210,7 @@ export function Deliveries({folder,theme,host,navigation,term,related}:Props){
      {(p.changes?.length??0)>limit&&button(tr("查看更多差异","More changes"),()=>more(limit+5))}
      {p.changes?.length===0&&<Text style={style}>{tr("文件字节已改变，未发现可展示的正文差异。","File bytes changed. No visible text differences.")}</Text>}
      {!p.changes?.length&&p.sample?.map((s,i)=><Text key={i} selectable style={style}>{sampleLabel(s)}</Text>)}
-     <Text style={style}>{p.partial?tr("仅展示部分差异，","Partial comparison."):""}{tr("摘要和正文对比不涵盖图片、批注或版式。请打开原件核实。确认后保存当前版本作为下次对比依据。","Open the original to check images, comments and layout. Approval saves this version for future comparisons.")}</Text>
+     <Text style={{...style,color:v.muted,fontSize:uiSize(theme,13)}}>{p.partial?tr("仅展示部分差异，","Partial comparison. "):""}{tr("摘要和正文对比不涵盖图片、批注或版式。请打开原件核实。确认后保存当前版本作为下次对比依据。","Open the original to check images, comments and layout. Approval saves this version for future comparisons.")}</Text>
      <View style={bar}>{button(tr("确认此版本","Approve version"),()=>inspect(r,"approve",p.version),tr("确认此版本","Approve version"),true)}{button(tr("需要修改","Request changes"),()=>inspect(r,"revise",p.version))}</View>
     </View>}
    </View>;

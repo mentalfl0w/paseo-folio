@@ -111,6 +111,10 @@ try {
   await label("Delivery").waitFor();
   await label("Delivery").click();
   await text("编辑任务").waitFor();
+  assert.equal(await text("任务详情").isVisible(),false);
+  assert.equal(await text("首页").isVisible(),false);
+  await text("任务列表").click();
+  await label("Delivery").click();
   await label("Confirm date").click();
   await text("保存任务").click();
   await text("完成任务").waitFor();
@@ -121,6 +125,8 @@ try {
   await writeFile(sample,"# Delivery\n\nUpdated schedule.\n");
   await label("审阅 Notes.md").click();
   await page.getByText(/现文 · Updated schedule/).last().waitFor();
+  assert.equal(await label("移出 Notes.md").isVisible(),false);
+  await label("更多操作 Notes.md").click();
   await label("移出 Notes.md").click();
   await text("取消").click();
   await text("确认此版本").click();
