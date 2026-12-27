@@ -15,7 +15,11 @@ const { archive, inspect, readCurrent } = m.exports;
   try {
     const w = join(h, "demo");
     await fs.mkdir(w);
-    const a = archive(h),
+    const alias = join(h, "alias"), host = join(h, "host");
+    await fs.mkdir(host);
+    await fs.symlink(await fs.realpath(host), alias, "junction");
+    const home = join(alias, "home");
+    const a = archive(home),
       f = join(w, "a.md"),
       call = (op) => a("w", w, "a.md", op);
     await fs.writeFile(f, "test");
@@ -39,7 +43,7 @@ const { archive, inspect, readCurrent } = m.exports;
     await fs.unlink(join(w, "hard.md"));
     await fs.writeFile(f, "updated");
     await call("pause");
-    assert.equal((await archive(h)("w", w, "a.md", "list")).paused, true);
+    assert.equal((await archive(join(host, "home"))("w", w, "a.md", "list")).paused, true);
     await call("auto");
     assert.equal((await call("list")).rows.length, 1);
     await call("resume");
@@ -48,7 +52,7 @@ const { archive, inspect, readCurrent } = m.exports;
     await fs.unlink(f);
     assert.equal(
       (
-        await archive(h)("w", w, "a.md", "copy", undefined, id)
+        await archive(join(host, "home"))("w", w, "a.md", "copy", undefined, id)
       ).bytes.toString(),
       "test",
     );
@@ -62,6 +66,10 @@ const { archive, inspect, readCurrent } = m.exports;
     assert.equal((await inspect(w, "a.md")).status, "large");
     await assert.rejects(readCurrent(w, "a.md"));
     await assert.rejects(call("save"));
+    const unsafe = join(h, "unsafe");
+    await fs.mkdir(unsafe);
+    await fs.symlink(w, join(unsafe, "folio-history-v1"), "junction");
+    await assert.rejects(archive(unsafe)("w", w, "a.md", "save"), /版本目录无效/);
     console.log("host archive passed");
   } finally {
     await fs.rm(h, { recursive: true, force: true });

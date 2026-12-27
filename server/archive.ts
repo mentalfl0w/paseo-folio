@@ -15,7 +15,7 @@ import type { Item } from "../shared/archive";
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const limit = 5 * 1024 * 1024;
 export function archive(home: string) {
-  const root = resolve(home, "folio-history-v1");
+  const homePath = resolve(home);
   const jobs = new Map<string, Promise<unknown>>();
   return function access(
     workspace: string,
@@ -32,6 +32,15 @@ export function archive(home: string) {
       )
         throw Error("不支持此路径");
       const base = await realpath(dir);
+      const creating = op === "save";
+      // Resolve host path aliases (e.g. macOS /var) before checking archive directories.
+      if (creating) await mkdir(homePath, { mode: 0o700, recursive: true });
+      const canonicalHome = await realpath(homePath).catch((e) => {
+        if (!creating && e.code === "ENOENT") return null;
+        throw e;
+      });
+      if (!canonicalHome) return { rows: [] as Item[] };
+      const root = join(canonicalHome, "folio-history-v1");
       const name = resolve(base, path);
       if (!name.startsWith(base + sep) || name.startsWith(root + sep))
         throw Error("工作区路径无效");
@@ -39,7 +48,6 @@ export function archive(home: string) {
         root,
         digest(JSON.stringify([workspace, base, path])),
       );
-      const creating = op === "save";
       for (const d of [root, folder]) {
         if (creating) await mkdir(d, { mode: 0o700, recursive: true });
         const info = await lstat(d).catch((e) => {
