@@ -185,7 +185,7 @@ export function LaunchTask({
   const [local,update]=useState(()=>({key:localKey,items:localFiles(localKey)}));
   const uploads=localKey?(local.key===localKey?local.items:localFiles(localKey)):[];
   const [chosen,choose]=useState<{scope:string;command:string;entry:Entry;arg:string}>();
-  const scope=JSON.stringify([localKey,provider,model]);
+  const scope=JSON.stringify([localKey,space,directory,provider,model]);
   const command=chosen?.scope===scope?chosen.command:"";
   useEffect(()=>{choose(undefined)},[scope]);
   function keep(items:LocalFile[]){
@@ -603,7 +603,7 @@ export function LaunchTask({
             {home&&typeof document!=="undefined"&&tool("Paperclip",tr("上传文件或图片","Upload files or images"),attach,localKey?tr("发送时上传，每份不超过 25 MB","Upload on send · Up to 25 MB each"):tr("先选择工作区","Choose a workspace first"))}
             {tool(shortcuts[0].icon,shortcuts[0].title(),()=>show(w?"files":"workspace"),w?tr("从当前工作区选择","Choose from this workspace"):tr("先选择工作区","Choose a workspace first"))}
             {tool(shortcuts[1].icon,shortcuts[1].title(),()=>show("templates"))}
-            {tool(shortcuts[2].icon,shortcuts[2].title(),()=>show(home?"skill":"manual"))}
+            {tool(shortcuts[2].icon,shortcuts[2].title(),()=>show("skill"))}
             {home&&tool(shortcuts[3].icon,shortcuts[3].title(),()=>{setHistoryQuery("");show(localKey?"history":"workspace")})}
           </View>}
           {menu==="templates"&&<DraftPanel theme={theme} back={()=>show("plus")} draft={text} insert={value=>{
@@ -647,11 +647,12 @@ export function LaunchTask({
         </>}
         {menu === "skill" && (
           <View style={{ gap: 5 }}>
-            {home&&configured&&<DraftPanel key={scope} theme={theme} skills initial={command?chosen:undefined} manual={()=>show("manual")} cwd={directory} model={model} provider={provider} draft={text} back={()=>show("plus")} insert={(_,original,value,entry)=>{
+            {configured&&<DraftPanel folder={space} key={scope} theme={theme} skills initial={command?chosen:undefined} manual={()=>show("manual")} cwd={directory} model={model} provider={provider} draft={text} back={()=>show("plus")} insert={(next,original,value,entry)=>{
+              if(!entry&&!value&&original===text){type(next);markRecovered(false);saveDraft(draft,next);show("");return true}
               if(!value||!entry||original!==text)return false;
               choose({scope,command:value,entry,arg:value.slice(entry.name.length+1).trim()});setSkill("");show("");requestAnimationFrame(()=>input.current?.focus());return true;
             }}/>}
-            {home&&!configured&&btn(w?tr("选择模型","Choose model"):tr("选择工作区","Choose workspace"),()=>show(w?"model":"workspace"))}
+            {!configured&&btn(w?tr("选择模型","Choose model"):tr("选择工作区","Choose workspace"),()=>show(w?"model":"workspace"))}
             {!configured&&btn(tr("手动指定技能","Enter skill name"),()=>show("manual"))}
           </View>
         )}

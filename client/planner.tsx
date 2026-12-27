@@ -1,3 +1,4 @@
+import {Workflows} from "./workflows";
 import React,{useRef,useState} from "react";
 import {View,Text,Pressable,TextInput,ScrollView} from "react-native";
 import {useWorkspace,useWorkspaceLayout,useAgent,usePaseo,useRpc,type PluginScreenProps} from "@getpaseo/plugin/client";
@@ -133,8 +134,10 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
  const remaining=p?.steps.filter(s=>!s.done).length;
  const done=!!p&&(p.state==="done"||p.steps.length>0&&!remaining);
  const dirty=!!p&&recovery?.id===p.id;
+ const [flows,browseFlows]=useState(false);
  const home=props.term===undefined;
  return <View style={{gap:home&&!p?6:14,marginTop:home&&!p?10:0}}>
+  {flows&&<Workflows theme={theme} folder={folder} task={p} close={()=>browseFlows(false)} start={next=>{browseFlows(false);enter(next)}}/>}
   {p?<Pressable accessibilityRole="button" onPress={close} style={{...row,minHeight:44,alignSelf:"flex-start"}}>
     <Icon name={home?"House":"ListChecks"} color={v.muted} size={17}/>
     <Text style={muted}>{home?tr("返回首页","Back to home"):tr("任务列表","Task list")}</Text>
@@ -144,6 +147,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
    <View style={row}>
     {!props.term&&rows.length>visible.length&&action(tr("查看全部","View all"),()=>expand(true))}
     {!props.term&&all&&action(tr("收起","Show less"),()=>expand(false))}
+    {!recovery&&action(tr("工作流","Workflows"),()=>browseFlows(true))}
     {!recovery&&action(tr("＋ 新建任务","＋ New task"),()=>enter(emptyPlan()))}
    </View>
   </View>)}
@@ -195,6 +199,7 @@ function Board({scope,directory,...props}:Props&{scope:string;directory:string})
      </Pressable>)}
     </View>}
     {!!p.agents.length&&<View style={{gap:4}}><Text accessibilityRole="header" style={section}>{tr("关联对话","Linked chats")}</Text>{p.agents.map(id=><Session key={id} id={id} {...props}/>)}</View>}
+    <View style={row}>{action(tr("存为工作流","Save as workflow"),()=>browseFlows(true))}</View>
     {!!related.size&&!dirty&&<Deliveries {...{folder,theme,host,navigation,related}} term=""/>}
    </View>:<>
    <TextInput style={box} accessibilityLabel={tr("任务名称","Task name")} placeholder={tr("任务名称","Task name")} placeholderTextColor={c.foregroundMuted} value={p.title} editable={!busy&&!draft} maxLength={120} onChangeText={title=>edit({...p,title})}/>

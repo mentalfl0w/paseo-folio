@@ -67,6 +67,16 @@ Folio preserves existing run styles across ordinary text edits and estimates the
 - In the workspace menu **… → Workspace preferences**, set instructions for new chats started from Home. Remove the instructions card to skip them once. In the Home model picker, choose **Set as workspace default** to remember the current provider and model. Pinned files appear first when choosing references. Select them to include them.
 - Agent search is off by default. Enabling it allows new compatible sessions to request up to six excerpts per search through `folio_chat_search`. These excerpts can reach the model provider. Turning it off blocks subsequent calls but cannot retract content already sent. Manual quoting works independently.
 
+## Workflows and workspace skills
+
+Open a saved task and choose **Save as workflow**. Review its name, steps and requirements. Replace changing details with fields such as `{{project}}` or `{{deadline}}`. Only this text is saved in workspace metadata. Remove private details first.
+
+Under **My tasks → Workflows**, fill the fields and choose **Use workflow**. Review the new task and link fresh files. Checkmarks, linked chats, file references and permissions are not copied. **Continue in new chat** prepares the first unfinished step for review. Send when ready. Workflows do not run unattended.
+
+In **+ → Skills and commands**, native commands come from the current agent. **Workspace skills** lets you import or update a trusted UTF-8 Markdown file on desktop or web. Include a front matter `name` or an H1 heading and up to 10,000 characters of instructions. Preview the text before installing. Importing the same name updates the instructions after confirmation and preserves the enabled state.
+
+These workspace skills insert editable text into a draft across providers. They do not install scripts, fetch supporting files, register provider commands or change provider permissions. Disabling or deleting a skill does not remove text already inserted.
+
 ## What to expect
 
 | Area | Behavior |
