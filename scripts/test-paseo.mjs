@@ -81,14 +81,18 @@ try {
   await text("完成选择").click();
   await label("预览 Notes.md").click();
   const paragraph = page.getByTestId("folio-block-1");
-  await paragraph.waitFor();
-  const box=await paragraph.boundingBox();
-  assert(box);
-  const y=box.y+box.height/2;
-  await page.mouse.move(box.x+5,y);
-  await page.mouse.down();
-  await page.mouse.move(box.x+230,y,{steps:16});
-  await page.mouse.up();
+  // Wait for the rendered text and let Playwright check layout stability
+  // before selecting the paragraph. Its container also spans empty space.
+  const sentence=paragraph.getByText("Please confirm the schedule.",{exact:true});
+  for(let i=0;i<3;i++){
+    await sentence.hover({position:{x:3,y:10}});
+    const box=await sentence.boundingBox();
+    assert(box);
+    await page.mouse.down();
+    await page.mouse.move(box.x+Math.min(180,box.width-2),box.y+10,{steps:16});
+    await page.mouse.up();
+    if(await label("引用追问").isVisible()&&await page.evaluate(()=>window.getSelection()?.toString().includes("confirm")))break;
+  }
   assert.match(await page.evaluate(()=>window.getSelection()?.toString()||""),/confirm/);
   await label("引用追问").click();
   await text("全部成果 →").click();
