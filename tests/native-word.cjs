@@ -1,0 +1,45 @@
+const assert=require("node:assert/strict"),Zip=require("jszip"),{buildSync}=require("esbuild");
+const mod={exports:{}};
+new Function("module","require",buildSync({entryPoints:["server/native-engine.js"],bundle:true,format:"cjs",platform:"node",write:false}).outputFiles[0].text)(mod,require);
+const {nativeWord}=mod.exports;
+const main="word/document.xml";
+const body=async bytes=>(await Zip.loadAsync(bytes)).file(main).async("string");
+const pack=xml=>new Zip().file(main,xml).file("word/footer1.xml","footer").generateAsync({type:"uint8array"});
+(async()=>{
+ const prev='<w:ins w:author="Ana" w:id="38" w:date="2024-03-02T11:00:00Z"><w:r><w:t>Memo</w:t></w:r></w:ins>';
+ const style='<w:rPr><w:b/><w:color w:val="113355"/></w:rPr>';
+ const fmt='<w:pPrChange w:id="39" w:author="Lee"><w:pPr/></w:pPrChange>';
+ const xml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr>'+fmt+'</w:pPr>'+prev+'</w:p><w:p><w:r w:rsidR="00112233">'+style+'<w:t>发送日期为周四</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>上午，确认后交付。</w:t></w:r></w:p></w:body></w:document>';
+ const cell='<w:tbl><w:tr><w:tc><w:p><w:del w:id="7" w:author="Jan"><w:r><w:delText xml:space="preserve"> old </w:delText></w:r></w:del></w:p></w:tc></w:tr></w:tbl>';
+ const withTable=await pack(xml.replace("</w:body>",cell+"</w:body>"));
+ const restored=await body(await nativeWord(withTable,{choices:[null,null,false]}));
+ assert.ok(restored.includes('<w:t xml:space="preserve"> old </w:t>'));
+ const accepted=await body(await nativeWord(withTable,{choices:[null,true,null]}));
+ assert.ok(accepted.includes(cell)&&accepted.includes("Memo")&&!accepted.includes("w:ins"));
+ const bytes=await pack(xml);
+ const edits=[{before:"日期为周四上午，确认",after:"日期为周三下午，确认"}];
+ const tracked=await nativeWord(bytes,{edits,track:true}),rows=await nativeWord(tracked);
+ assert.deepEqual(rows.map(r=>[r.kind,r.editable,r.author]),[["pPrChange",false,"Lee"],["ins",true,"Ana"],["replace",true,"Folio"]]);
+ assert.equal(rows[2].before,"周四上午");
+ assert.equal(rows[2].after,"周三下午");
+ assert.ok((await body(tracked)).includes('w:id="40"'));
+ await assert.rejects(nativeWord(tracked,{choices:[true,null,null]}));
+ await assert.rejects(nativeWord(tracked,{choices:[false]}));
+ const partial=await nativeWord(tracked,{choices:[null,null,true]});
+ const result=await body(partial);
+ for(const part of [prev,fmt,style,"周三","下午","00112233","<w:i/>"])assert.ok(result.includes(part),part);
+ assert.equal(await (await Zip.loadAsync(partial)).file("word/footer1.xml").async("string"),"footer");
+ const final=await nativeWord(partial,{choices:[null,false]});
+ assert.ok(!(await body(final)).includes("Memo"));
+ const rejected=await body(await nativeWord(tracked,{choices:[null,null,false]}));
+ assert.ok(rejected.includes("周四")&&rejected.includes("上午")&&!rejected.includes("delText"));
+ assert.equal(await body(await nativeWord(bytes,{edits,track:false})),xml.replace("周四","周三").replace("上午","下午"));
+ for(const after of ["日期为周四上午，确认完毕","日期为周四上午","日期为🧑🏽‍💻 & <OK>，确认"]){
+   const t=await nativeWord(bytes,{edits:[{...edits[0],after}],track:true});
+   const choices=(await nativeWord(t)).map((_,i)=>i<2?null:true);
+   const merged=await body(await nativeWord(t,{choices}));
+   assert.equal(merged.replace(/<[^>]+>/g,"").replaceAll("&amp;","&").replaceAll("&lt;","<").replaceAll("&gt;",">"),"Memo发送"+after+"后交付。");
+ }
+ await assert.rejects(nativeWord(await pack(xml.replace("上午，确认后交付。</w:t>","上午，确认后交付。</w:t><w:fldChar/>")),{edits,track:true}));
+ await assert.rejects(nativeWord(bytes,{edits:[{before:"Memo",after:"Revised"}],track:true}));
+})().catch(e=>{console.error(e);process.exitCode=1});
