@@ -1,3 +1,4 @@
+import {modelLabel} from "./discovery";
 import {tr} from "./lang";
 import {uiSize,leading} from "./visual";
 import { palette } from "./visual";
@@ -70,7 +71,7 @@ export function DefaultSummary({
         {tr("常用助手","Preferred agent")}</Text>
       <Text style={{ fontWeight: "600", color: c.foreground, fontSize:uiSize(theme,15) }}>
         {pref
-          ? (p?.label || pref.provider) + " · " + (m?.label || pref.model)
+          ? (p?.label || pref.provider) + " · " + modelLabel(pref.provider,m??{id:pref.model})
           : tr("尚未设置","Not set")}
       </Text>
       <Text style={{ color: c.foregroundMuted, fontSize:uiSize(theme,12), lineHeight:leading(theme,18) }}>
@@ -243,7 +244,7 @@ export function ModelManager({ theme, host, provider: p }: Props) {
               >
                 <Text style={{ color: c.foreground, fontSize:uiSize(theme,14) }}>
                   {m.id === model ? "✓  " : "　 "}
-                  {m.label || m.id}
+                  {modelLabel(p.provider,m)}
                   {pref?.provider === p.provider && pref.model === m.id
                     ? tr("  · 默认","  · Default")
                     : ""}

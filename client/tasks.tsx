@@ -1,3 +1,4 @@
+import {useSimple} from "./display";
 import {tr} from "./lang";
 import {Planner} from "./planner";
 import {uiSize,leading} from "./visual";
@@ -192,7 +193,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
   const spaces=scoped?available.filter(w=>w.id===scoped):available;
   const folder=useWorkspace(spaces.length===1?spaces[0]:"");
   const small = width < Math.max(640,uiSize(theme,550));
-  const writing=sidebar&&filter===4;
+  const writing=sidebar&&filter===4, simple=useSimple();
   const [detail,setDetail]=useState(false);
   const inFiles=!!scoped&&[9,5,7,1].includes(filter);
   const sections = [
@@ -231,7 +232,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
   const muted = { color: c.foregroundMuted, fontSize:uiSize(theme,13) };
   return (
     <View testID={writing ? "folio-writing-root" : undefined} style={{ flex: 1, backgroundColor: v.canvas }} onLayout={(e) => size(e.nativeEvent.layout.width)}>
-      {(!sidebar||(small&&!writing))&&<View style={{
+      {(!sidebar||(!writing&&(!simple||small)))&&<View style={{
         backgroundColor: c.surface0, borderBottomWidth: 1, borderColor: v.line,
         paddingHorizontal: small ? 10 : 24, paddingVertical: 9,
         flexDirection: small ? "column" : "row", alignItems: small ? "stretch" : "center",
@@ -291,6 +292,15 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
           </View>
           {writing&&scoped&&<Planner folder={scoped} focus={setDetail} {...{host,theme,navigation}}/>}
         </View>}
+        {writing&&!simple&&!detail&&<View style={{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:14}}>
+          {[8,2,3,0].map(id=>{
+            const group=sections.find(s=>s.pages.includes(id))!;
+            return <Pressable key={id} accessibilityRole="button" onPress={()=>change(id)}
+              style={{minHeight:44,justifyContent:"center",paddingHorizontal:14,borderRadius:12,backgroundColor:c.surface0,borderWidth:1,borderColor:v.line}}>
+              <Text style={{fontSize:uiSize(theme,14),color:v.emphasis}}>{group.labels[group.pages.indexOf(id)]}</Text>
+            </Pressable>
+          })}
+        </View>}
         {!writing&&<>
         {filter===4&&<ContinueScene folder={scoped} {...{host,theme,navigation}}/>}
         <View style={{
@@ -298,7 +308,7 @@ export function Home({ theme, host, navigation, params, sidebar }: Props & {side
           justifyContent:"space-between", marginBottom:14,
         }}>
           <View style={{flexDirection:"row", gap:4, alignItems:"center", flexWrap:"wrap"}}>
-            {sidebar&&filter===10 ? null : current.pages.length > 1 ? current.pages.map((id,i) => (
+            {sidebar&&simple&&filter===10 ? null : current.pages.length > 1 ? current.pages.map((id,i) => (
               <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:filter===id}} onPress={()=>change(id)}
                 style={{minHeight:44,justifyContent:"center",paddingVertical:10,paddingHorizontal:small?7:11,borderBottomWidth:2,borderColor:filter===id?v.emphasis:"transparent"}}>
                 <Text style={{fontSize:uiSize(theme,14),fontWeight:filter===id?"600":"400",color:filter===id?v.emphasis:c.foregroundMuted}}>{current.labels[i]}</Text>

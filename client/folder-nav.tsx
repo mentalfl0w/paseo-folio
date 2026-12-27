@@ -1,6 +1,7 @@
 import {tr} from "./lang";
 import {uiSize,leading} from "./visual";
-import {FolderActions,Switcher,AddFolder} from "./folder-controls";
+import {useSimple} from "./display";
+import {readFlag,FolderActions,Switcher,AddFolder} from "./folder-controls";
 import {folderOrder} from "./folder-order";
 import React,{useState,useEffect,useSyncExternalStore} from "react";
 import {View,Text,Pressable,ScrollView,TextInput} from "react-native";
@@ -131,7 +132,10 @@ function FolderThreads({view,refValue,term,first}:{view:ViewProps;refValue:Works
 }
 export function Conversations(view:ViewProps){
  const [q,search]=useState(""),c=view.theme.colors,active=view.active.workspace;
+ const simple=useSimple();
+ const [favorites,filter]=useState(false);
  const spaces=useWorkspaces({where:w=>!w.background&&!w.archivingAt,orderBy:folderOrder});
+ const shown=useWorkspaces({where:w=>!w.background&&!w.archivingAt&&(simple||!favorites||readFlag(w.metadata["paseo-folio"])===true),orderBy:folderOrder});
  useEffect(()=>{if(active)remember(active)},[active?.key]);
 
  if(!spaces.length)return null;
@@ -141,7 +145,14 @@ export function Conversations(view:ViewProps){
    <TextInput accessibilityLabel={tr("搜索文件夹和对话","Search folders and chats")} placeholder={tr("搜索文件夹和对话","Search folders and chats")} value={q} onChangeText={search} placeholderTextColor={c.foregroundMuted} style={{minHeight:44,minWidth:0,flex:1,fontSize:uiSize(view.theme,13),color:c.foreground,paddingVertical:10}}/>
    {!!q&&<Pressable accessibilityRole="button" accessibilityLabel={tr("清空搜索","Clear search")} style={{padding:10}} onPress={()=>search("")}><Icon name="X" size={20} color={c.foregroundMuted}/></Pressable>}
   </View>
-  <Text style={{fontSize:uiSize(view.theme,14),fontWeight:"600",color:palette(c).muted,marginLeft:8,marginTop:14}}>{tr("文件夹","Folders")}</Text>
-  <ScrollView>{spaces.map((w,i)=><FolderThreads key={w.key} view={view} refValue={w} term={q.trim().toLowerCase()} first={!i}/>)}</ScrollView>
+  <View style={{flexDirection:"row",alignItems:"center",marginLeft:8,minHeight:44}}>
+   <Text style={{flex:1,fontSize:uiSize(view.theme,14),fontWeight:"600",color:palette(c).muted}}>{tr("文件夹","Folders")}</Text>
+   {!simple&&<Pressable accessibilityRole="button" accessibilityState={{selected:favorites}} onPress={()=>filter(!favorites)}
+    style={{paddingHorizontal:10,minHeight:44,justifyContent:"center"}}>
+    <Text style={{fontSize:uiSize(view.theme,13),color:palette(c).emphasis}}>{favorites?tr("显示全部","Show all"):tr("只看收藏","Favorites only")}</Text>
+   </Pressable>}
+  </View>
+  {!shown.length&&<Text style={{padding:10,fontSize:uiSize(view.theme,13),color:c.foregroundMuted}}>{tr("在文件夹菜单中添加收藏。","Add favorites from a folder’s menu.")}</Text>}
+  <ScrollView>{shown.map((w,i)=><FolderThreads key={w.key} view={view} refValue={w} term={q.trim().toLowerCase()} first={!i}/>)}</ScrollView>
  </View>
 }

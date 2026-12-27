@@ -35,7 +35,7 @@ import {useWorkspaceLayout} from "@getpaseo/plugin/client";
 import {uiSize} from "./visual";
 import {reading,keepParagraph} from "./chat-reading";
 import {FileMark} from "./file-mark";
-import {changeDisplay} from "./display";
+import {changeDisplay,useSimple} from "./display";
 import {useScene} from "./scene";
 import {locate,anchorKey,mapShelf} from "./locations";
 import {shelf} from "./shelf";
@@ -50,24 +50,34 @@ import {foldFooter,enhanceInput} from "./web-chrome";
 import {palette} from "./visual";
 
 export function CompactFooter({theme,exit}:{theme:PluginHostProps["theme"];exit:()=>void}){
-  const [more,toggle]=useState(false),anchor=useRef<View>(null);
-  const c=theme.colors;
+  const simple=useSimple(),[expanded,toggle]=useState<boolean>(),anchor=useRef<View>(null);
+  const more=expanded??!simple,c=theme.colors,v=palette(c);
   useEffect(()=>{if(!more)return foldFooter(anchor.current as unknown as HTMLElement);},[more]);
-  return <View ref={anchor} collapsable={false} testID={more?"folio-show-tools":"folio-fold-tools"} style={{flexDirection:"row",alignItems:"center",paddingHorizontal:6,paddingVertical:3,gap:8}}>
-    {more&&<>
-    <Pressable accessibilityRole="button" accessibilityLabel={tr("返回 Paseo","Back to Paseo")} onPress={exit} style={{padding:8,flex:1,flexDirection:"row",alignItems:"center",gap:7}}>
-      <Icon name="ArrowLeft" size={15} color={c.foregroundMuted}/>
-      <Text style={{fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{tr("返回 Paseo","Back to Paseo")}</Text>
-    </Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel={tr("完整模式","Full mode")} onPress={()=>changeDisplay(false)} style={{padding:6}}>
-      <Text style={{fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{tr("完整模式","Full mode")}</Text>
-    </Pressable>
-    </>}
-    <Pressable accessibilityRole="button" accessibilityLabel={more?tr("收起工具","Hide tools"):tr("更多工具","More tools")} accessibilityState={{expanded:more}} onPress={()=>toggle(!more)}
-      style={{flexDirection:"row",gap:8,padding:8,alignItems:"center",marginLeft:more?0:7}}>
-      <Icon name={more?"ChevronUp":"Ellipsis"} size={15} color={c.foregroundMuted}/>
-      <Text style={{fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{more?tr("收起工具","Hide tools"):tr("更多工具","More tools")}</Text>
-    </Pressable>
+  const tools=more?tr("收起工具","Hide tools"):tr("更多工具","More tools");
+  return <View ref={anchor} collapsable={false} testID={more?"folio-show-tools":"folio-fold-tools"} style={{paddingHorizontal:12,paddingVertical:4,gap:4}}>
+    <View style={{flexDirection:"row",padding:3,borderRadius:12,backgroundColor:c.surface2}}>
+      {[true,false].map(compact=>{
+        const selected=simple===compact;
+        return <Pressable key={String(compact)} accessibilityRole="button" accessibilityState={{selected}}
+          accessibilityLabel={compact?tr("简洁模式","Simple mode"):tr("完整模式","Full mode")}
+          onPress={()=>{if(!selected){toggle(undefined);changeDisplay(compact)}}}
+          style={{flex:1,minHeight:44,padding:5,alignItems:"center",justifyContent:"center",borderRadius:10,backgroundColor:selected?c.surface0:"transparent"}}>
+          <Text style={{fontSize:uiSize(theme,14),color:selected?v.emphasis:c.foregroundMuted,fontWeight:selected?"600":"400"}}>{compact?tr("简洁","Simple"):tr("完整","Full")}</Text>
+        </Pressable>
+      })}
+    </View>
+    <View style={{flexDirection:"row",alignItems:"center"}}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr("返回 Paseo","Back to Paseo")} onPress={exit}
+        style={{minHeight:44,flex:1,flexDirection:"row",alignItems:"center",gap:6,paddingHorizontal:4}}>
+        <Icon name="ArrowLeft" size={16} color={c.foregroundMuted}/>
+        <Text style={{flexShrink:1,fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{tr("返回 Paseo","Back to Paseo")}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={tools} accessibilityState={{expanded:more}} onPress={()=>toggle(!more)}
+        style={{minHeight:44,flexShrink:1,flexDirection:"row",gap:6,paddingHorizontal:4,alignItems:"center"}}>
+        <Icon name={more?"ChevronUp":"Ellipsis"} size={16} color={c.foregroundMuted}/>
+        <Text style={{flexShrink:1,fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{tools}</Text>
+      </Pressable>
+    </View>
   </View>;
 }
 

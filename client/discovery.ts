@@ -10,9 +10,22 @@ export async function discover(directory:Directory,live:()=>boolean){
   return (await directory.waitForReady({timeoutMs:18000})).entries;
  }
 }
+// Paseo distinguishes the agent from its upstream model provider.
+export function modelLabel(agent:string, model:{id:string;label?:string|null;metadata?:unknown}){
+ const {id,metadata}=model;
+ const label=model.label?.trim()||id;
+ const reported=metadata && typeof metadata==="object" && "provider" in metadata
+   ? metadata.provider : undefined;
+ const source=typeof reported==="string" && reported.trim()
+   ? reported.trim()
+   : ["omp","pi","opencode"].includes(agent) && id.includes("/") ? id.split("/")[0] : "";
+ if(!source || source.toLowerCase()===agent.toLowerCase() ||
+    label.toLowerCase().startsWith(source.toLowerCase()+"/"))return label;
+ return source+" · "+label;
+}
 export function choicesFor(entries:Provider[]){
  return entries.filter(available).flatMap(p=>models(p).map(m=>({
-   provider:p.provider,model:m.id,label:p.label||p.provider,name:m.label||m.id
+   provider:p.provider,model:m.id,label:p.label||p.provider,name:modelLabel(p.provider,m)
  })));
 }
 export function startupAdvice(error:unknown){

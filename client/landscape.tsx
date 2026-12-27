@@ -11,7 +11,7 @@ const trees=(x:number,y:number,n:number,scale:number,color:string)=>
   const h=(.4+Math.abs(Math.sin(i*13+2))*.6)*scale;
   return '<path transform="translate('+(x+10*i)+' '+(y-0.68*i)+') scale('+h+')" fill="'+color+'" d="M0 0v-4h-8l5-9h-3l4-9h-2l4-13 4 13H2l5 9H3l6 9H1v4Z"/>';
  }).join("");
-const art=encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 210" preserveAspectRatio="none">
+const art=encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 210" width="840" height="210" preserveAspectRatio="xMidYMid meet">
 <defs>
  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#e1efeb"/><stop offset=".73" stop-color="#fdf3dd"/></linearGradient>
  <linearGradient id="mist"><stop stop-color="#eff4ec"/><stop offset=".3" stop-color="#eff4ec" stop-opacity=".94"/><stop offset=".66" stop-color="#eff4ec" stop-opacity="0"/></linearGradient>
@@ -50,7 +50,7 @@ export function Landscape({small,theme,folder}:{folder?:string;small:boolean;the
  const v=palette(theme.colors);
  return <View style={{minHeight:small?100:148,justifyContent:"center",paddingHorizontal:small?4:10,gap:10}}>
   {typeof document!=="undefined"&&React.createElement("style",null,chrome)}
-  {typeof document!=="undefined"&&React.createElement("img",{alt:"",src:"data:image/svg+xml;charset=utf-8,"+(v.light?art:night),style:{position:"absolute",opacity:small?.52:v.light?1:.95,right:0,bottom:0,width:small?"45%":"59%",height:"100%",maskImage:"radial-gradient(ellipse 49% 52% at 57% 50%, black 44%,transparent 99%)",pointerEvents:"none"}})}
+  {typeof document!=="undefined"&&React.createElement("img",{alt:"",src:"data:image/svg+xml;charset=utf-8,"+(v.light?art:night),style:{position:"absolute",opacity:small?.52:v.light?1:.95,right:0,bottom:0,width:small?"57%":"64%",height:"100%",objectFit:"cover",objectPosition:"76% 50%",maskImage:"radial-gradient(ellipse 59% 54% at 64% 50%,black 42%,transparent 98%)",pointerEvents:"none"}})}
   <Text accessibilityRole="header" style={{fontWeight:"600",fontSize:uiSize(theme,small?25:34),color:v.ink,letterSpacing:-.6}}>{tr("今天想做什么？","What’s on your mind?")}</Text>
   <Text numberOfLines={1} style={{maxWidth:small?"100%":"63%",fontSize:uiSize(theme,14),color:v.muted}}>{folder?tr("当前文件夹  /  ","Workspace  /  ")+folder:tr("选择文件夹，开始对话","Choose a folder to get started")}</Text>
  </View>

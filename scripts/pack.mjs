@@ -14,6 +14,6 @@ const output = execFileSync(
 );
 const [pack] = JSON.parse(output);
 const files=new Set(pack.files.map(f=>f.path));
-for(const file of ['package.json','paseo-plugin.json','index.server.ts','index.client.tsx','LICENSE','README.md','README.zh-CN.md','server/office-engine.js','client/landscape.tsx','notices/OpenWork.txt'])assert(files.has(file),file);
+for(const file of ['package.json','paseo-plugin.json','brand/Folio.png','index.server.ts','index.client.tsx','LICENSE','README.md','README.zh-CN.md','server/office-engine.js','client/landscape.tsx','notices/OpenWork.txt'])assert(files.has(file),file);
 for(const f of files)assert(!/^(tests|office|scripts|windows|dist|node_modules)\/|(^|\/)\.env|\.log$/.test(f),f);
 console.log(pack.filename,files.size,'files',pack.integrity);

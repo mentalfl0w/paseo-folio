@@ -1,3 +1,4 @@
+import {modelLabel} from "./discovery";
 import {tr} from "./lang";
 import {uiSize,leading} from "./visual";
 import React,{useEffect,useState} from "react";
@@ -22,7 +23,7 @@ export function Rewrite({theme,host,original,suggestion,apply,cancel}:{
   api.providers.waitForReady({timeoutMs:12000}).then(({entries})=>{
     if(!live)return;
     const pref=getDefault(host);
-    const all=entries.filter(available).flatMap(p=>models(p).map(m=>({provider:p.provider,model:m.id,label:m.label||m.id})));
+    const all=entries.filter(available).flatMap(p=>models(p).map(m=>({provider:p.provider,model:m.id,label:modelLabel(p.provider,m)})));
     select(Math.max(0,all.findIndex(m=>m.provider===pref?.provider&&m.model===pref.model)));list(all);
   }).catch(()=>{if(live)list([])});
   return ()=>{live=false};

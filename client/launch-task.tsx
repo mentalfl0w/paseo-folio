@@ -1,3 +1,4 @@
+import {modelLabel} from "./discovery";
 import {discover,startupAdvice} from "./discovery";
 import {place} from "./lang";
 import {tr,english} from "./lang";
@@ -324,8 +325,9 @@ export function LaunchTask({
   }
   const toggle = (key: string) => show(menu === key ? "" : key);
   const inlineAgent=banner&&!compact&&spaces.length===1&&!!active&&modelValid;
+  const selectedModel=modelLabel(provider,options.find(m=>m.id===model)??{id:model});
   const agentButton=btn(
-            active ? tr("助手 · ","Agent · ") + (active.label || provider) : tr("选择助手","Choose agent"),
+            active ? tr("助手 · ","Agent · ") + (active.label || provider) + (compact&&modelValid?" · "+selectedModel:"") : tr("选择助手","Choose agent"),
             () => toggle("provider"),
             loading || !!created,
           );
@@ -396,7 +398,7 @@ export function LaunchTask({
             <Text style={{fontSize:uiSize(theme,13),color:office?v.emphasis:c.foreground}}>{tr("允许处理文件","Allow file access")}</Text>
           </Pressable>
           {inlineAgent&&agentButton}
-          {!compact&&active&&modelValid&&btn(tr("模型 · ","Model · ")+(options.find(m=>m.id===model)?.label||model),()=>toggle("model"),!!created)}
+          {!compact&&active&&modelValid&&btn(tr("模型 · ","Model · ")+selectedModel,()=>toggle("model"),!!created)}
           <View style={{flexGrow:1}}/>
           {created ? (
             <View style={{ flexDirection: "row", gap: 6 }}>
@@ -455,7 +457,7 @@ export function LaunchTask({
           </View>
         )}
         {menu==="provider" && active && <View style={{gap:6}}>
-          {btn(modelValid?tr("模型 · ","Model · ")+(options.find(m=>m.id===model)?.label||model):tr("选择模型","Choose model"),()=>toggle("model"),!!created)}
+          {btn(modelValid?tr("模型 · ","Model · ")+selectedModel:tr("选择模型","Choose model"),()=>toggle("model"),!!created)}
           <Text style={muted}>{tr("切换助手","Switch agent")}</Text>
         </View>}
         {menu === "provider" && (
@@ -518,7 +520,7 @@ export function LaunchTask({
                   backgroundColor: model === m.id ? c.surface2 : c.surface1,
                 }}
               >
-                <Text style={{ color: c.foreground }}>{m.label || m.id}</Text>
+                <Text style={{ color: c.foreground }}>{modelLabel(provider,m)}</Text>
               </Pressable>
             ))}
           </ScrollView>

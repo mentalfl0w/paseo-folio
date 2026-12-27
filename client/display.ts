@@ -5,9 +5,7 @@ let controller:Controller|undefined;
 export function bindOffice(value:Controller){controller=value}
 function watch(fn:()=>void){return controller?.subscribe(fn)??(()=>{})}
 export function useDesk(){
- const simple=useSimple();
- const office=useSyncExternalStore(watch,()=>controller?.isActive("office")??false);
- return simple&&office;
+ return useSyncExternalStore(watch,()=>controller?.isActive("office")??false);
 }
 let simple=true;
 const listeners=new Set<()=>void>();

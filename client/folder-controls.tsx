@@ -8,14 +8,26 @@ import {palette} from "./visual";
 import {folderTitle} from "./folder-order";
 import {browseFolders} from "./web-chrome";
 
+export function readFlag(value: unknown) {
+  if (value == null) return false;
+  if (
+    typeof value === "object" &&
+    "version" in value &&
+    value.version === 1 &&
+    "enabled" in value &&
+    typeof value.enabled === "boolean"
+  )
+    return value.enabled;
+  return null;
+}
 type Theme=PluginHostProps["theme"];
 export function FolderActions({folder,theme,close}:{folder:WorkspaceRef;theme:Theme;close:()=>void}){
  const api=usePaseo(),w=useWorkspace(folder),c=theme.colors,v=palette(c);
  const [editing,edit]=useState(false),[value,set]=useState(w?.title||w?.name||"");
  const [error,fail]=useState(""),[busy,wait]=useState(false);
  if(!w)return null;
- const pinned=!!w.pinnedAt;
- async function run(action:"pin"|"name"|"reset"){
+ const pinned=!!w.pinnedAt, favorite=readFlag(w.metadata["paseo-folio"]);
+ async function run(action:"pin"|"name"|"reset"|"favorite"){
   if(busy)return;
   const title=folderTitle(value);
   if(action==="name"&&!title){fail(tr("请输入 1 到 80 个字符。","Enter 1–80 characters."));return}
@@ -23,7 +35,10 @@ export function FolderActions({folder,theme,close}:{folder:WorkspaceRef;theme:Th
   try{
    const handle=api.workspaces.ref(folder);
    if(action==="pin")await handle.setPinned(!pinned);
-   else await handle.setTitle(action==="reset"?null:title);
+   else if(action==="favorite"){
+    if(favorite===null)return;
+    await handle.setMetadata({"paseo-folio":favorite?null:{version:1,enabled:true,outputRelativePath:"outputs"}});
+   }else await handle.setTitle(action==="reset"?null:title);
    close();
   }catch{fail(tr("没有保存成功，请检查连接后重试。","Save failed. Check your connection."))}
   finally{wait(false)}
@@ -42,7 +57,8 @@ export function FolderActions({folder,theme,close}:{folder:WorkspaceRef;theme:Th
   <Text selectable numberOfLines={3} style={{fontSize:uiSize(theme,12),lineHeight:leading(theme,17),color:c.foregroundMuted}}>{w.directory}</Text>
   <View style={{flexDirection:"row",gap:5,flexWrap:"wrap"}}>
    {editing?<>{option(tr("保存","Save"),()=>void run("name"),true)}{w.title&&option(tr("恢复原名","Restore original name"),()=>void run("reset"))}{option(tr("取消","Cancel"),close)}</>:
-    <>{option(pinned?tr("取消置顶","Unpin"):tr("置顶","Pin"),()=>void run("pin"))}{option(tr("重命名","Rename"),()=>edit(true))}</>}
+    <>{favorite!==null&&option(favorite?tr("取消收藏","Remove favorite"):tr("收藏文件夹","Favorite folder"),()=>void run("favorite"))}
+    {option(pinned?tr("取消置顶","Unpin"):tr("置顶","Pin"),()=>void run("pin"))}{option(tr("重命名","Rename"),()=>edit(true))}</>}
   </View>
   {!!error&&<Text accessibilityRole="alert" style={{color:c.foreground}}>{error}</Text>}
  </View>
