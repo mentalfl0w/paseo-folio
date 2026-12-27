@@ -16,6 +16,8 @@ await stat(join(web, "index.html"));
 const root = await mkdtemp(join(tmpdir(), "folio-web-"));
 const demo = join(root, "Demo");
 await mkdir(demo);
+const sample=join(demo,"Notes.md");
+await writeFile(sample,"# Delivery\n\nPlease confirm the schedule.\n");
 const origin = "https://app.paseo.sh";
 const providers = Object.fromEntries(["claude","codex","copilot","opencode","pi","omp"].map(id=>[id,{enabled:false}]));
 await writeFile(join(root,"config.json"),JSON.stringify({
@@ -54,8 +56,13 @@ try {
   await page.goto(origin,{waitUntil:"domcontentloaded"});
   const text = value=>page.getByText(value,{exact:true}).last();
   const label = value=>page.getByLabel(value,{exact:true}).last();
-  await text("跳过设置").click();
-  await text("允许").click();
+  // The host may show its onboarding and plugin trust overlays in either order.
+  for(let i=0;i<40&&!await label("办公模式").isVisible();i++){
+    for(const name of ["允许","跳过设置"]){
+      if(await text(name).isVisible())await text(name).click({timeout:750}).catch(()=>{});
+    }
+    await delay(250);
+  }
   await label("办公模式").click();
   await text("先看文件").click();
   await label("文件夹路径").fill(demo);
@@ -69,9 +76,51 @@ try {
     await text("今天想做什么？").waitFor();
   }
   console.log("Verified draft, native tools and folder filters in the unified sidebar");
+  await text("添加文件").click();
+  await text("＋ Notes.md").click();
+  await text("完成选择").click();
+  await label("预览 Notes.md").click();
+  const paragraph = page.getByTestId("folio-block-1");
+  await paragraph.waitFor();
+  const box=await paragraph.boundingBox();
+  assert(box);
+  const y=box.y+box.height/2;
+  await page.mouse.move(box.x+5,y);
+  await page.mouse.down();
+  await page.mouse.move(box.x+230,y,{steps:16});
+  await page.mouse.up();
+  assert.match(await page.evaluate(()=>window.getSelection()?.toString()||""),/confirm/);
+  await label("引用追问").click();
+  await text("全部成果 →").click();
+  await text("首页").click();
+  assert.equal(await prompt.inputValue(),"草稿 Draft");
+  await label("移除 Notes.md").click();
+  assert.equal(await label("预览 Notes.md").count(),0);
+  await text("＋ 新建任务").click();
+  await label("任务名称").fill("Delivery");
+  await label("步骤").fill("Confirm date");
+  await text("添加步骤").click();
+  await text("保存任务").click();
+  await label("Delivery").waitFor();
+  await label("Demo · 任务").click();
+  await text("待审阅与对话提醒").waitFor();
+  await label("Delivery").waitFor();
+  await text("文件").click();
+  await text("成果").click();
+  await text("收录文件").click();
+  await label("收录 Notes.md").click();
+  await text("已收录，并在主机保存了对比版本。").waitFor();
+  await writeFile(sample,"# Delivery\n\nUpdated schedule.\n");
+  await label("审阅 Notes.md").click();
+  await page.getByText(/现文 · Updated schedule/).last().waitFor();
+  await text("确认此版本").click();
+  await text("已确认当前版本，原文件未改动。").waitFor();
+  await text("首页").click();
+  await label("打开最近文件 Notes.md").waitFor();
+  console.log("Verified quotes, attachment restoration, saved tasks and revision approval");
   for (const width of [1400,850,480]) {
     await page.setViewportSize({width,height:900});
-    const image = page.locator('[data-testid="folio-writing-root"] img[src^="data:image/svg+xml"]').first();
+    const image = page.locator('[data-testid="folio-writing-root"] img[src^="data:image/svg+xml"]:visible').first();
     await image.waitFor();
     const result = await image.evaluate(async node=>{
       await node.decode();
