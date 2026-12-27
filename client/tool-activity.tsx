@@ -1,6 +1,5 @@
 import type {PluginClientContext} from "@getpaseo/plugin/client";
 import type {ToolCallTimelineItem} from "@getpaseo/protocol/agent-types";
-import {subscribeDisplay,isSimple} from "./display";
 import {officePath} from "../shared/reply-files";
 
 // Providers sometimes report a completed tool call even when the text
@@ -34,11 +33,11 @@ function canFold(item:ToolCallTimelineItem){
 }
 
 // A custom renderer alone leaves the native turn summary in place. Temporarily
-// omit only successful Folio events from projection in simple office mode.
+// omit only successful Folio events from projection in office mode.
 // Unregistering the transformer restores all original rows, including history.
 export function addToolActivity(client:PluginClientContext){
   let remove:ReturnType<PluginClientContext["addTimelineTransformer"]>|undefined;
-  const active=()=>isSimple()&&client.sidebarView.isActive("office");
+  const active=()=>client.sidebarView.isActive("office");
   const sync=()=>{
     if(!active()){
       remove?.();remove=undefined;
@@ -52,7 +51,6 @@ export function addToolActivity(client:PluginClientContext){
     });
   };
   const stop=client.sidebarView.subscribe(sync);
-  const unsubscribe=subscribeDisplay(sync);
   sync();
-  return ()=>{unsubscribe();stop();remove?.();};
+  return ()=>{stop();remove?.();};
 }

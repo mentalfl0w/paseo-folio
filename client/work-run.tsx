@@ -1,27 +1,14 @@
 import {tr} from "./lang";
-import {uiSize,leading} from "./visual";
+import {uiSize} from "./visual";
 import {LiveActivity} from "./live-activity";
-import {useSimple} from "./display";
 import { palette } from "./visual";
-import {progress} from "./progress";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import React,{useState} from "react";
 import {View,Text,Pressable} from "react-native";
 import {useAgent,usePaseo,useWorkspace,type PluginChatFooterItemProps} from "@getpaseo/plugin/client";
 import {parseRun,runKey} from "../shared/work-run";
-function ProgressDots({color}:{color:string}){
-  const [phase,setPhase]=useState(0);
-  React.useEffect(()=>{
-    const timer=setInterval(()=>setPhase(n=>(n+1)%3),400);
-    return ()=>clearInterval(timer);
-  },[]);
-  return <View style={{flexDirection:"row",gap:3,alignItems:"center"}}>
-    {[0,1,2].map(i=><View key={i} style={{width:5,height:5,borderRadius:3,backgroundColor:color,opacity:i===phase?1:0.32}}/>)}
-  </View>;
-}
 type Props=PluginChatFooterItemProps & {workspaceId:string;mode?:"live"|"details";turn?:number};
 export function WorkRunCard({agentId,workspaceId,theme,host,mode="live",turn}:Props){
-  const simple=useSimple();
   const data=useWorkspace(workspaceId,w=>w.hostId===host.id?parseRun(w.metadata[runKey(agentId)]):undefined);
   const [expanded,setExpanded]=useState(false);
   const agent=useAgent(agentId),api=usePaseo();
@@ -43,29 +30,7 @@ export function WorkRunCard({agentId,workspaceId,theme,host,mode="live",turn}:Pr
   const current=live&&data?.turn===verified?data:undefined;
   const permission=agent?.attentionReason==="permission";
   if(live&&!current?.steps.some(s=>s.state==="failed")){
-    const status=progress(current??undefined,verified,permission);
-    const files=[...new Set(current?.steps.filter(s=>s.state==="done"&&s.kind==="read").map(s=>s.target)??[])];
-    const showInputs=!permission&&files.length>0&&status.title===tr("正在生成回复","Generating reply");
-    if(simple)return <LiveActivity key={verified??"starting"} theme={theme} run={current??undefined} permission={permission}/>;
-    return <View style={{marginVertical:10,maxWidth:480,width:"100%",gap:12,padding:15,borderRadius:15,backgroundColor:c.surface0,borderWidth:1,borderColor:v.line}}>
-      <View style={{flexDirection:"row",gap:10,alignItems:"center"}}>
-        <View style={{width:32,height:32,alignItems:"center",justifyContent:"center",borderRadius:10,backgroundColor:c.surface1}}>
-          <Icon name={permission?"CircleHelp":"Sparkles"} size={18} color={permission?c.statusWarning:c.foreground}/>
-        </View>
-        <View accessibilityLiveRegion="polite" style={{flex:1,gap:3}}>
-          <Text style={{fontWeight:"600",fontSize:uiSize(theme,15),color:c.foreground}}>{status.title}</Text>
-          {!!status.hint&&!showInputs&&<Text numberOfLines={2} style={{fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{status.hint}</Text>}
-        </View>
-        {!permission&&<ProgressDots color={c.foreground}/>}
-      </View>
-      {showInputs&&<View style={{borderTopWidth:1,borderColor:v.line,paddingTop:12,gap:8}}>
-        <View style={{flexDirection:"row",alignItems:"center",gap:7}}>
-          <Icon name="CheckCircle" size={16} color="#279678"/>
-          <Text style={{color:c.foregroundMuted,fontSize:uiSize(theme,13)}}>{status.hint}</Text>
-        </View>
-        <Text numberOfLines={2} style={{fontSize:uiSize(theme,13),lineHeight:leading(theme,19),color:c.foreground,paddingLeft:23}}>{files.slice(0,3).join("   ·   ")}{files.length>3?tr(" 等"," and more"):""}</Text>
-      </View>}
-    </View>
+    return <LiveActivity key={verified??"starting"} theme={theme} run={current??undefined} permission={permission}/>;
   }
   if(!data||!data.steps.length)return null;
   const done=data.steps.filter(s=>s.state==="done").length,failed=data.steps.filter(s=>s.state==="failed").length,running=data.steps.length-done-failed;

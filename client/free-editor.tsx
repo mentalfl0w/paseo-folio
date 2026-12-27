@@ -1,7 +1,6 @@
 import {tr} from "./lang";
 import {uiSize} from "./visual";
 import {EditorModes,type Switch} from "./editor-modes";
-import {useSimple} from "./display";
 import React,{useMemo,useRef,useState,useEffect} from "react";
 import {View,Text,TextInput,Pressable} from "react-native";
 import {useFileBytes,useRpc,useWorkspace,type PluginFilePanelProps} from "@getpaseo/plugin/client";
@@ -34,7 +33,6 @@ export function FreeOfficeEditor({switchMode,incoming,kind,workspaceId,host,file
  const [draftState,setDraftState]=useState<"loading"|"ready"|"failed">("loading"),[retry,setRetry]=useState(0),[notice,setNotice]=useState("");
  const [restored,setRestored]=useState(false),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
  const [saved,setSaved]=useState<SavedCopy|null>(null),[discard,setDiscard]=useState(false),[error,setError]=useState(""),[ready,setReady]=useState(false);
- const simple=useSimple();
  const [rename,setRename]=useState(false);
  const [showRibbon,setRibbon]=useState(true);
  const [name,setName]=useState(file.name.replace(/\.[^.]+$/,"")+tr("-编辑.","-edited.")+cfg.ext);
@@ -154,15 +152,15 @@ export function FreeOfficeEditor({switchMode,incoming,kind,workspaceId,host,file
     {discard&&<View style={{flexDirection:"row",alignItems:"center",gap:8}}><Text style={{fontSize:uiSize(theme,12),color:c.foregroundMuted,flex:1}}>{tr("未保存改动和暂存草稿将丢失。","Unsaved edits and saved drafts will be lost.")}</Text>{btn(tr("继续编辑","Keep editing"),()=>setDiscard(false))}</View>}
     {!!error&&<Text accessibilityLiveRegion="polite" style={{fontSize:uiSize(theme,12),color:"#a35c35"}}>{error}</Text>}
     <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:8}}>
-     <View style={{flex:simple?1:undefined,minWidth:110,gap:4}}>
+     <View style={{flex:1,minWidth:110,gap:4}}>
      <Text style={{fontSize:uiSize(theme,13),fontWeight:"500",color:modified?v.emphasis:c.foregroundMuted}}>{ready?(modified?tr("有未保存改动","Unsaved edits"):tr("未修改","Unchanged")):tr("尚未就绪","Not ready")}</Text>
-     {simple&&<Pressable accessibilityRole="button" accessibilityLabel={tr("修改副本名称","Rename copy")} onPress={()=>setRename(!rename)}><Text numberOfLines={1} style={{fontSize:uiSize(theme,12),color:v.emphasis}}>{rename?tr("收起文件名","Hide file name"):tr("副本 · ","Copy · ")+name+"  ✎"}</Text></Pressable>}
+     <Pressable accessibilityRole="button" accessibilityLabel={tr("修改副本名称","Rename copy")} onPress={()=>setRename(!rename)}><Text numberOfLines={1} style={{fontSize:uiSize(theme,12),color:v.emphasis}}>{rename?tr("收起文件名","Hide file name"):tr("副本 · ","Copy · ")+name+"  ✎"}</Text></Pressable>
      </View>
-     {(!simple||rename||!!error)&&<TextInput accessibilityLabel={tr("另存 ","Save as ")+cfg.label+tr(" 文件名"," file name")} value={name} onChangeText={setName} editable={!busy} style={{flex:1,minWidth:110,paddingHorizontal:9,paddingVertical:7,borderWidth:1,borderColor:c.border,borderRadius:6,color:c.foreground,backgroundColor:c.surface1,fontSize:uiSize(theme,13)}}/>}
+     {(rename||!!error)&&<TextInput accessibilityLabel={tr("另存 ","Save as ")+cfg.label+tr(" 文件名"," file name")} value={name} onChangeText={setName} editable={!busy} style={{flex:1,minWidth:110,paddingHorizontal:9,paddingVertical:7,borderWidth:1,borderColor:c.border,borderRadius:6,color:c.foreground,backgroundColor:c.surface1,fontSize:uiSize(theme,13)}}/>}
      {btn(tr("暂存并返回","Save draft and return"),()=>save(true),false,!ready||!modified||busy||!source||!originalHash)}
      {btn(busy?tr("正在导出…","Exporting…"):tr("另存编辑副本","Save edited copy"),()=>save(),true,!ready||!modified||busy||!source||!originalHash)}
     </View>
-    {simple&&!rename&&kind==="word"&&<Text style={{fontSize:uiSize(theme,12),color:c.foregroundMuted}}>{tr("仅手动保存 · 原件保留，副本排版可能变化","Manual save · Original kept. Layout may change.")}</Text>}
+    {!rename&&kind==="word"&&<Text style={{fontSize:uiSize(theme,12),color:c.foregroundMuted}}>{tr("仅手动保存 · 原件保留，副本排版可能变化","Manual save · Original kept. Layout may change.")}</Text>}
    </>}
   </View>
  </View>;

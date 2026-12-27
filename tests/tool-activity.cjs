@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 const {buildSync}=require("esbuild");
 const source=buildSync({
-  stdin:{contents:'export {addToolActivity} from "./client/tool-activity";export {changeDisplay} from "./client/display";',resolveDir:process.cwd()},bundle:true,platform:"node",format:"cjs",write:false,
+  stdin:{contents:'export {addToolActivity} from "./client/tool-activity";',resolveDir:process.cwd()},bundle:true,platform:"node",format:"cjs",write:false,
   external:["react"],
 }).outputFiles[0].text;
 const m={exports:{}};
@@ -48,11 +48,8 @@ for(const changes of [
 active=false;changed();assert(!registered);
 active=true;changed();assert(registered);
 const prior=registered;
-m.exports.changeDisplay(false);
+active=false;changed();
 assert(!registered&&!prior.transform({item,phase:"complete"}));
-m.exports.changeDisplay(true);
-assert(registered);
+active=true;changed();assert(registered);
 dispose();assert(!registered&&!changed);
-m.exports.changeDisplay(false);m.exports.changeDisplay(true);
-assert(!registered);
 console.log("Folio timeline: verified receipts, partial results, plugin fallback and office mode teardown passed");

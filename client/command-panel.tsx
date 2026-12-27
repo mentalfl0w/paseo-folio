@@ -10,7 +10,7 @@ export function CommandPanel({pop,skills,back}:{pop:PluginComposerPillPopoverPro
  const [query,search]=useState(""),[arg,edit]=useState(""),[items,set]=useState<Entry[]>([]);
  const [chosen,select]=useState<Entry>(),[state,status]=useState(""),[rev,reload]=useState(0);
  const [warning,warn]=useState("");
- const ui=Math.max(16,pop.theme.fontSize?.base??14),c=pop.theme.colors,v=palette(c);
+ const ui=pop.theme.fontSize?.base??14,c=pop.theme.colors,v=palette(c);
  const provider=a?.provider,valid=a?.hostId===pop.host.id&&a?.workspaceId===pop.workspaceId;
  const composer=valid&&cs.length===1?cs[0]:undefined;
  useEffect(()=>{

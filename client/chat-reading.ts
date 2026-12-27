@@ -23,7 +23,7 @@ export function reading(anchor:HTMLElement|null,colors:PluginHostProps["theme"][
   button.type="button";
   button.textContent=tr("❞  引用追问","❞  Ask about selection");
   button.setAttribute("aria-label",tr("引用追问","Ask about selection"));
-  button.style.cssText=`position:fixed;z-index:10001;border:1px solid ${v.line};border-radius:12px;padding:9px 14px;background:${colors.surface0};color:${v.ink};box-shadow:0 3px 16px #0002;cursor:pointer;font:500 ${Math.max(15,ui)}px/1.45 system-ui`;
+  button.style.cssText=`position:fixed;z-index:10001;border:1px solid ${v.line};border-radius:12px;padding:9px 14px;background:${colors.surface0};color:${v.ink};box-shadow:0 3px 16px #0002;cursor:pointer;font:500 ${ui}px/1.45 system-ui`;
   function selected(){
     const sel=doc.getSelection();
     if(!sel||sel.isCollapsed||sel.rangeCount!==1||!valid())return;

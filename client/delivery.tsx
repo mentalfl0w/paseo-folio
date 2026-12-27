@@ -7,7 +7,6 @@ import {VersionPanel} from "./version-panel";
 import {revisionChains} from "../shared/lineage";
 import {resultKey} from "./turns";
 import {useWorkspace} from "@getpaseo/plugin/client";
-import {useSimple} from "./display";
 import { palette } from "./visual";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import React, { useState, useEffect } from "react";
@@ -62,9 +61,8 @@ export function Delivery({
     [busy, wait] = useState(false),
     [items, list] = useState<Item[]>(),
     [at, pick] = useState(0);
-  const simple=useSimple();
   const [width,measure]=useState(480);
-  const compact=grouped&&simple&&width<380;
+  const compact=grouped&&width<380;
   const [more, toggleMore]=useState(false);
   const [comparison, compare] = useState<string[]>();
   const c = theme.colors, v=palette(c),
@@ -112,7 +110,7 @@ export function Delivery({
           minHeight:44,paddingVertical: 8,
           paddingHorizontal: title===tr("打开","Open")?13:7,
           borderRadius: 9,
-          backgroundColor: title === tr("打开","Open") ? v.accent : simple?"transparent":c.surface1,
+          backgroundColor: title === tr("打开","Open") ? v.accent : "transparent",
           borderWidth:0,borderColor:v.line,flexDirection:"row",gap:6,alignItems:"center",opacity:busy?.55:1,
         }}
         onPress={async () => {
@@ -148,14 +146,14 @@ export function Delivery({
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
   const item = items?.[at];
-  const inline=simple&&!more&&width>=460;
+  const inline=!more&&width>=460;
   const type=({docx:tr("Word 文档","Word document"),xlsx:tr("Excel 工作簿","Excel workbook"),pptx:tr("演示文稿","Presentation")} as Record<string,string>)[ext]||ext.toUpperCase();
   return (
-    <View onLayout={e=>measure(e.nativeEvent.layout.width)} style={{gap:12,padding:grouped?0:14,borderRadius:v.radius,maxWidth:grouped?"100%":simple?620:560,width:"100%",borderWidth:grouped?0:1,borderColor:v.line,backgroundColor:grouped&&!more?"transparent":c.surface0}}>
+    <View onLayout={e=>measure(e.nativeEvent.layout.width)} style={{gap:12,padding:grouped?0:14,borderRadius:v.radius,maxWidth:grouped?"100%":620,width:"100%",borderWidth:grouped?0:1,borderColor:v.line,backgroundColor:grouped&&!more?"transparent":c.surface0}}>
       {grouped&&!more?<View style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:compact?3:5}}>
         <Pressable accessibilityRole="button" accessibilityLabel={tr("打开成果 ","Open output ")+path} onPress={()=>canOpen?open():say(label)}
           style={({pressed})=>({flex:1,gap:compact?9:13,flexDirection:"row",alignItems:"center",opacity:pressed?.65:1})}>
-          <FileMark path={path} theme={theme} compact={simple||compact}/>
+          <FileMark path={path} theme={theme} compact/>
           <View style={{flex:1,gap:5}}>
            <Text style={{fontSize:uiSize(theme,compact?14:15),fontWeight:compact?"500":"600",color:v.ink}} numberOfLines={2}>{path.split("/").pop()}</Text>
            {(!compact||!available||!written||width<330)&&<Text style={{fontSize:uiSize(theme,12),color:c.foregroundMuted}}>{written?(width<300?tr("文件","Files"):type):tr("回复链接","Reply link")}  ·  {label.replace(" ","\u00a0")}</Text>}
@@ -179,7 +177,7 @@ export function Delivery({
           label,
         ].join("  ·  ")}
       />
-      <View style={{ flexDirection: "row", gap: 5, flexWrap: "wrap",borderTopWidth:simple?0:1,borderColor:v.line,paddingTop:simple?0:11,alignItems:"center" }}>
+      <View style={{ flexDirection: "row", gap: 5, flexWrap: "wrap",alignItems:"center" }}>
         {canOpen && action(tr("打开","Open"), open)}
         {available && (width>=300 || more) &&
           web &&

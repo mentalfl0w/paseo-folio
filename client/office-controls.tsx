@@ -35,7 +35,6 @@ import {useWorkspaceLayout} from "@getpaseo/plugin/client";
 import {uiSize} from "./visual";
 import {reading,keepParagraph} from "./chat-reading";
 import {FileMark} from "./file-mark";
-import {changeDisplay,useSimple} from "./display";
 import {useScene} from "./scene";
 import {locate,anchorKey,mapShelf} from "./locations";
 import {shelf} from "./shelf";
@@ -50,34 +49,22 @@ import {foldFooter,enhanceInput} from "./web-chrome";
 import {palette} from "./visual";
 
 export function CompactFooter({theme,exit}:{theme:PluginHostProps["theme"];exit:()=>void}){
-  const simple=useSimple(),[expanded,toggle]=useState<boolean>(),anchor=useRef<View>(null);
-  const more=expanded??!simple,c=theme.colors,v=palette(c);
+  const [more,toggle]=useState(false),anchor=useRef<View>(null);
+  const c=theme.colors;
   useEffect(()=>{if(!more)return foldFooter(anchor.current as unknown as HTMLElement);},[more]);
   const tools=more?tr("收起工具","Hide tools"):tr("更多工具","More tools");
-  return <View ref={anchor} collapsable={false} testID={more?"folio-show-tools":"folio-fold-tools"} style={{paddingHorizontal:12,paddingVertical:4,gap:4}}>
-    <View style={{flexDirection:"row",padding:3,borderRadius:12,backgroundColor:c.surface2}}>
-      {[true,false].map(compact=>{
-        const selected=simple===compact;
-        return <Pressable key={String(compact)} accessibilityRole="button" accessibilityState={{selected}}
-          accessibilityLabel={compact?tr("简洁模式","Simple mode"):tr("完整模式","Full mode")}
-          onPress={()=>{if(!selected){toggle(undefined);changeDisplay(compact)}}}
-          style={{flex:1,minHeight:44,padding:5,alignItems:"center",justifyContent:"center",borderRadius:10,backgroundColor:selected?c.surface0:"transparent"}}>
-          <Text style={{fontSize:uiSize(theme,14),color:selected?v.emphasis:c.foregroundMuted,fontWeight:selected?"600":"400"}}>{compact?tr("简洁","Simple"):tr("完整","Full")}</Text>
-        </Pressable>
-      })}
-    </View>
-    <View style={{flexDirection:"row",alignItems:"center"}}>
-      <Pressable accessibilityRole="button" accessibilityLabel={tr("返回 Paseo","Back to Paseo")} onPress={exit}
-        style={{minHeight:44,flex:1,flexDirection:"row",alignItems:"center",gap:6,paddingHorizontal:4}}>
-        <Icon name="ArrowLeft" size={16} color={c.foregroundMuted}/>
-        <Text style={{flexShrink:1,fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{tr("返回 Paseo","Back to Paseo")}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={tools} accessibilityState={{expanded:more}} onPress={()=>toggle(!more)}
-        style={{minHeight:44,flexShrink:1,flexDirection:"row",gap:6,paddingHorizontal:4,alignItems:"center"}}>
-        <Icon name={more?"ChevronUp":"Ellipsis"} size={16} color={c.foregroundMuted}/>
-        <Text style={{flexShrink:1,fontSize:uiSize(theme,13),color:c.foregroundMuted}}>{tools}</Text>
-      </Pressable>
-    </View>
+  return <View ref={anchor} collapsable={false} testID={more?"folio-show-tools":"folio-fold-tools"}
+    style={{paddingHorizontal:12,flexDirection:"row",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
+    <Pressable accessibilityRole="button" accessibilityLabel={tr("返回 Paseo","Back to Paseo")} onPress={exit}
+      style={{minHeight:36,flexDirection:"row",alignItems:"center",gap:6,paddingHorizontal:4}}>
+      <Icon name="ArrowLeft" size={14} color={c.foregroundMuted}/>
+      <Text style={{fontSize:theme.fontSize?.sm??12,color:c.foregroundMuted}}>{tr("返回 Paseo","Back to Paseo")}</Text>
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={tools} accessibilityState={{expanded:more}} onPress={()=>toggle(!more)}
+      style={{minHeight:36,flexDirection:"row",gap:6,paddingHorizontal:4,alignItems:"center"}}>
+      <Icon name={more?"ChevronUp":"Ellipsis"} size={14} color={c.foregroundMuted}/>
+      <Text style={{fontSize:theme.fontSize?.sm??12,color:c.foregroundMuted}}>{tools}</Text>
+    </Pressable>
   </View>;
 }
 
@@ -98,7 +85,7 @@ function useFiles({host,workspaceId,agentId}:PluginComposerPillPopoverProps|Plug
 function FileChoices(props:PluginComposerPillPopoverProps){
   const files=useFiles(props),[composer]=useComposers({agentId:props.agentId});
   const c=props.theme.colors,v=palette(c);
-  const ui=Math.max(props.theme.fontSize?.base??14,15);
+  const ui=props.theme.fontSize?.base??14;
   const w=useWorkspace(props.workspaceId);
   const [query,search]=useState("");
   const [selection,select]=useState<string[]|null>(null);
@@ -151,7 +138,7 @@ function FileChoices(props:PluginComposerPillPopoverProps){
 }
 function ChatTools({pop,large,resize,files,web}:{files:boolean;web:boolean;pop:PluginComposerPillPopoverProps;large:boolean;resize:()=>void}){
   const [browse,open]=useState<"sources"|"file"|"templates"|"skills"|null>(null);
-  const ui=Math.max(15,pop.theme.fontSize?.base??14),c=pop.theme.colors,v=palette(c);
+  const ui=pop.theme.fontSize?.base??14,c=pop.theme.colors,v=palette(c);
   if(browse==="sources")return <Sources pop={pop} back={()=>open(null)}/>;
   if(browse==="file")return <FileChoices {...pop}/>;
   if(browse)return <CommandPanel key={JSON.stringify([pop.host.id,pop.workspaceId,pop.agentId])} pop={pop} skills={browse==="skills"} back={()=>open(null)}/>;

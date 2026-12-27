@@ -355,8 +355,8 @@ export function LaunchTask({
           editable={!busy && !created}
           style={{
             ...(focusId?{outlineWidth:0}:{}),
-            fontSize:Math.max(16,theme.fontSize?.content??15),
-            minHeight: compact?76:82,lineHeight:Math.ceil(Math.max(16,theme.fontSize?.content??15)*1.65),
+            fontSize:(theme.fontSize?.content??15),
+            minHeight: compact?76:82,lineHeight:Math.ceil((theme.fontSize?.content??15)*1.65),
             color: c.foreground,
             textAlignVertical: "top",
           }}

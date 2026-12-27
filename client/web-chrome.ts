@@ -29,53 +29,31 @@ export function enhanceInput(anchor:HTMLElement,colors?:PluginHostProps["theme"]
       if(!root)return;
       skin=field.ownerDocument.createElement("style");
       const v=colors&&palette(colors);
-      const content=size?.content??16,ui=size?.base??14;
+      const content=size?.content??15,ui=size?.base??14;
       const pane='[data-testid^="workspace-pane-"]:has([data-folio-input])';
       const chat=pane+' [data-testid="agent-chat-scroll"]';
       const prose=chat+' [data-testid="assistant-message"]';
-      const better=chat+' [data-bctlkind="assistant_message"] [data-bcblock]';
       const quote='[data-folio-input] [data-testid="composer-plugin-resource-attachment-pill"]:has(svg.lucide-quote):has(button:is([aria-label*="摘录"],[aria-label*="Excerpt · "]))';
       skin.textContent=`
         [data-folio-input]:has([data-testid="composer-plugin-resource-attachment-pill"] svg.lucide-quote) textarea[data-composer-input]{margin-top:9px!important}
         ${quote}{min-height:44px!important;max-width:100%!important;border-left:3px solid ${v?.emphasis||"currentColor"}!important;border-radius:9px!important;background:${v?.soft||"transparent"}!important}
         ${quote} button:first-child {min-width:0!important;max-width:min(420px,55vw)!important}
-        ${quote} button:first-child div[dir="auto"] {font-size:${Math.max(ui,15)}px!important;line-height:1.4!important}
+        ${quote} button:first-child div[dir="auto"] {font-size:${ui}px!important;line-height:1.4!important}
         ${quote} button:last-child {min-width:40px!important;min-height:40px!important}
         ${quote} button:last-child svg {width:18px!important;height:18px!important}
         /* Only fold the known Paseo row adjacent to our own footer. Leave plugin items in place. */
         ${chat} [data-testid="plugin-chat-footer-items"]:has(+ [data-testid="turn-footer"] [data-testid="assistant-fork-menu-trigger"]) [data-testid="folio-answer-actions"] :is([data-testid="folio-native-folded"],[data-testid="folio-native-open"]) {display:flex!important}
         ${chat} [data-testid="plugin-chat-footer-items"]:has([data-testid="folio-answer-actions"]):not(:has([data-testid="folio-native-open"])) + [data-testid="turn-footer"]:has([data-testid="assistant-fork-menu-trigger"]) {display:none!important}
-        ${chat} {--folio-body:${content}px;--folio-leading:1.78}
-        ${pane}:has([data-testid="folio-composer-large"]) [data-testid="agent-chat-scroll"] {--folio-body:${content+3}px}
-        ${chat} [data-testid="user-message"] [data-message-text="true"] {font-size:${content}px!important}
-        [data-folio-input] button:is([data-testid="message-input-attach-button"],[data-testid="combined-model-selector"]){min-height:${Math.max(36,ui+20)}px!important}
-        [data-folio-input] [data-testid="message-input-attach-button"]{min-width:38px!important}
-        ${prose} :is(p,li), ${better} > div[dir="auto"]:not([role],[data-bccode]):not(:has(button,pre,code,svg)) {
-          font-size:var(--folio-body)!important;line-height:var(--folio-leading)!important;overflow-wrap:anywhere;
+        ${pane}:has([data-testid="folio-composer-large"]) :is([data-testid="assistant-message"] :is(p,li), [data-testid="user-message"] [data-message-text="true"]) {
+          font-size:${content+3}px!important;line-height:1.55!important;
         }
-        ${prose} :is(h1,h2,h3){line-height:1.45!important;text-wrap:balance}
-        ${prose} p {margin-block:0 .65em!important}
         ${prose} :is(table,pre){max-width:100%;overflow-x:auto}
         ${pane}:has([data-testid="scroll-to-bottom-button"]) [data-testid="agent-chat-scroll"] {
           mask-image:linear-gradient(to bottom,black max(0px,100% - 88px),transparent calc(100% - 47px));
         }
         ${pane} [data-testid="scroll-to-bottom-button"]{border-radius:22px!important;box-shadow:0 2px 10px #0002;min-width:36px;min-height:36px}
         ${pane}[data-folio-new] [data-testid="scroll-to-bottom-button"]{width:auto!important;flex-direction:row!important;padding-inline:10px!important;gap:4px}
-        ${pane}[data-folio-new] [data-testid="scroll-to-bottom-button"]::after{content:"${tr("新内容","New reply")}";white-space:nowrap;font-size:13px;color:${v?.ink||"inherit"}}
-        [data-folio-input] button:disabled:is([aria-label="开始听写"],[aria-label="Start dictation"]){display:none!important}
-        [data-folio-input] button:has(> [data-testid="context-window-meter"][aria-label*="暂无上下文数据"]){display:none!important}
-        ${chat} [data-testid="turn-footer-timing-label"] {font-size:${Math.max(12,ui-1)}px!important}
-        [data-folio-input] {background-color:${colors?.surface0||"inherit"}!important;border-radius:20px!important;box-shadow:0 3px 14px #0000000b;border-color:${v?.line||"inherit"}!important}
-
-        [data-folio-input] {box-shadow:0 0 0 1px #758f851f,0 3px 10px #153a300a;transition:box-shadow .15s}
-        [data-folio-input]:focus-within {box-shadow:0 0 0 1px #8db8a8,0 3px 14px #153a300f}
-        [data-folio-input] :is([data-testid="message-input-attach-button"],[data-testid="combined-model-selector"]) {border-radius:10px!important;background:${v?.soft||"transparent"}!important}
-        [data-folio-input] [data-testid="message-input-attach-button"] {min-width:44px;min-height:44px}
-        [data-folio-input] [data-testid="combined-model-selector"] {padding-inline:9px!important;min-height:42px}
-        [data-testid="plugin-composer-pill-paseo-folio-file-reference"] {min-height:40px!important}
-        [data-testid="plugin-composer-pill-paseo-folio-file-reference"] [dir="auto"] {font-size:${Math.max(ui,14)}px!important}
-        [data-folio-input] textarea[data-composer-input]{font-size:${Math.max(content,16)}px!important;line-height:1.5!important;caret-color:#248460}
-        @media(prefers-reduced-motion:reduce){[data-folio-input]{transition:none}}
+        ${pane}[data-folio-new] [data-testid="scroll-to-bottom-button"]::after{content:"${tr("新内容","New reply")}";white-space:nowrap;font-size:${size?.sm??12}px;color:${v?.ink||"inherit"}}
       `;
       field.ownerDocument.head.append(skin);
       root.setAttribute("data-folio-input","");

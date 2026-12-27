@@ -23,10 +23,18 @@ export function palette(c: Colors) {
 }
 
 type FontTheme = Pick<PluginScreenProps["theme"],"fontSize">;
-// Preserve the type hierarchy while following Paseo's interface preference.
+// Match Paseo's type scale, including sizes below the desktop default.
 export function uiSize(theme:FontTheme,design:number){
-  return Math.max(13,Math.round(design*Math.max(14,theme.fontSize?.base??14)/14));
+  const scale=theme.fontSize;
+  const base=scale?.base??14;
+  if(design<=13)return scale?.sm??base-2;
+  if(design<=15)return base;
+  if(design<=17)return scale?.lg??base+2;
+  if(design<=19)return scale?.xl??base+4;
+  if(design<=21)return scale?.["2xl"]??base+6;
+  if(design<=24)return scale?.["3xl"]??base+8;
+  return scale?.["4xl"]??base+12;
 }
 export function leading(theme:FontTheme,design:number){
-  return Math.max(19,uiSize(theme,design));
+  return Math.round(design*(theme.fontSize?.base??14)/14);
 }

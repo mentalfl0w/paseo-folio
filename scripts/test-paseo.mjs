@@ -62,13 +62,13 @@ try {
   await label("打开并开始").click();
   const prompt = label("办公任务");
   await prompt.fill("草稿 Draft");
-  for (const mode of ["完整模式","简洁模式"]) {
-    await label(mode).click();
-    await text(mode==="完整模式"?"只看收藏":"更多工具").waitFor();
+  for (const mode of ["完整模式","简洁模式"]) assert.equal(await label(mode).count(),0);
+  for (const action of ["更多工具","收起工具","只看收藏","显示全部"]) {
+    await label(action).click();
     assert.equal(await prompt.inputValue(),"草稿 Draft");
     await text("今天想做什么？").waitFor();
-    console.log("Verified draft and home in",mode);
   }
+  console.log("Verified draft, native tools and folder filters in the unified sidebar");
   for (const width of [1400,850,480]) {
     await page.setViewportSize({width,height:900});
     const image = page.locator('[data-testid="folio-writing-root"] img[src^="data:image/svg+xml"]').first();

@@ -109,7 +109,7 @@ function Reader({
   const agent=useAgent(agentId??"");
   const composers=useComposers(agentId?{agentId}:{focused:true});
   const [width,measure]=useState(800);
-  const tight=width<Math.max(620,uiSize(theme,540));
+  const tight=width<Math.max(620,540*(theme.fontSize?.base??14)/14);
   const [extra,options]=useState(false);
   const main = panes.filter((p) => p.kind === "main");
   const pane = main.find((p) => p.tabIds.includes(tab.id));

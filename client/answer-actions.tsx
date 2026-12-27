@@ -27,7 +27,7 @@ export function AnswerActions({agentId,host,theme}:PluginChatFooterItemProps){
     const id=setTimeout(()=>say(""),1800);
     return ()=>clearTimeout(id);
   },[notice]);
-  const ui=Math.max(15,theme.fontSize?.base??14),content=Math.max(ui,theme.fontSize?.content??16);
+  const ui=theme.fontSize?.sm??12,content=(theme.fontSize?.content??15);
   const c=theme.colors,v=palette(c);
   async function readTurns(limit:number){
     const page=await api.agents.ref(agentId).timeline.refetch({direction:"tail",limit,wholeTurns:true,projection:"projected"});
@@ -79,14 +79,14 @@ export function AnswerActions({agentId,host,theme}:PluginChatFooterItemProps){
   }
   function button(label:string,icon:string,fn:()=>void,primary=false,disabled=false){
     return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={icon==="Ellipsis"?{expanded:more}:undefined} onPress={fn} disabled={disabled||busy}
-      style={({pressed})=>({flexDirection:"row",alignItems:"center",maxWidth:"100%",gap:6,minHeight:Math.max(44,ui+22),paddingHorizontal:10,borderRadius:11,
+      style={({pressed})=>({flexDirection:"row",alignItems:"center",maxWidth:"100%",gap:4,minHeight:Math.max(32,ui+16),paddingHorizontal:6,borderRadius:6,
         opacity:disabled||busy?.55:1,backgroundColor:primary?v.accent:pressed?v.soft:"transparent"})}>
-      <Icon name={icon} size={ui+2} color={primary?v.onAccent:v.emphasis}/>
-      <Text style={{flexShrink:1,fontSize:ui,color:primary?v.onAccent:v.ink}}>{label}</Text>
+      <Icon name={icon} size={ui+2} color={primary?v.onAccent:c.foregroundMuted}/>
+      <Text style={{flexShrink:1,fontSize:ui,color:primary?v.onAccent:mode?c.foreground:c.foregroundMuted}}>{icon==="Copy"?tr("复制","Copy"):icon==="Quote"?tr("引用","Quote"):label}</Text>
     </Pressable>
   }
-  return <View testID="folio-answer-actions" style={{marginVertical:8,paddingTop:5,borderTopWidth:1,borderColor:v.line,gap:6,maxWidth:820}}>
-    {!mode?<View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:4}}>
+  return <View testID="folio-answer-actions" style={{marginVertical:2,gap:4,maxWidth:820}}>
+    {!mode?<View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:2}}>
       {button(tr("复制回答","Copy response"),"Copy",()=>{void copyText(body).then(()=>say(tr("已复制回答","Response copied")),()=>say(tr("复制失败，请选中文字后复制。","Copy failed. Select the text and copy manually.")))})}
       {composers.length===1&&typeof location!=="undefined"&&button(tr("引用回答","Quote response"),"Quote",quote)}
       {button(tr("重新生成","Regenerate"),"RefreshCw",()=>{say("");show("retry")})}

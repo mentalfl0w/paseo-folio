@@ -7,18 +7,3 @@ function watch(fn:()=>void){return controller?.subscribe(fn)??(()=>{})}
 export function useDesk(){
  return useSyncExternalStore(watch,()=>controller?.isActive("office")??false);
 }
-let simple=true;
-const listeners=new Set<()=>void>();
-function subscribe(fn:()=>void){
-  listeners.add(fn);
-  return ()=>{listeners.delete(fn);};
-}
-export function useSimple(){return useSyncExternalStore(subscribe,()=>simple);}
-export function changeDisplay(next:boolean){
-  if(simple===next)return;
-  simple=next;
-  listeners.forEach(notify=>notify());
-}
-
-export { subscribe as subscribeDisplay };
-export const isSimple=()=>simple;
